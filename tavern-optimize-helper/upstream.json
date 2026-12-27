@@ -1,0 +1,12 @@
+{
+  "display_name": "优化助手",
+  "loading_order": 250,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "DSH",
+  "version": "1.3.4",
+  "homePage": "https://github.com/2379452/tavern-optimize-helper",
+  "auto_update": true
+}
