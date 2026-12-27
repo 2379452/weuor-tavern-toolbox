@@ -69,7 +69,7 @@ function buildPanelHtml() {
 <div class="do-panel" role="dialog" aria-label="命定开局生成器" hidden>
   <header class="do-head">
     <div class="do-title"><span class="do-mark">🜁</span> 命定开局 <span class="do-ver">v${VERSION}</span></div>
-    <button class="do-iconbtn do-gear" data-act="open-settings" title="设置：模型接口与界面配色" aria-label="设置">⚙</button>
+    <button class="do-iconbtn do-gear" data-act="open-settings" title="设置：接口、角色卡、提示词、数据与配色" aria-label="设置">⚙</button>
     <button class="do-iconbtn do-close" data-act="close" title="关闭">✕</button>
   </header>
 
@@ -273,33 +273,40 @@ function buildPanelHtml() {
     </section>
 
     <section class="do-pane" data-pane="lore" hidden>
-      <div class="do-card">
-        <div class="do-cardtitle">🤖 自动挑选 <span class="do-tag" data-lore-auto-tag>已开启</span></div>
-        <p class="do-hint">生成时按任务与当前掷骰/构想自动挑条目；只读绑定卡里<b>已启用</b>的条目，未启用条目直接排除。手动勾选=补充，自动面板里可逐条排除纠错。全程本地规则，不额外调用模型。</p>
-        <label class="do-switch"><input type="checkbox" data-lore-auto checked> 生成时自动挑选世界书条目</label>
-        <div class="do-actions">
-          <button class="do-btn primary" data-act="lore-route-preview">🔍 预演本次挑选</button>
-          <button class="do-btn ghost" data-act="lore-route-clear-excluded">↺ 恢复被排除条目</button>
+      <div class="do-card do-lore-picker">
+        <div class="do-lore-line">
+          <strong>手动选择</strong>
+          <label class="do-switch"><input type="checkbox" data-lore-auto checked> 同时自动挑选</label>
         </div>
-        <div class="do-lore-route" data-lore-route-list><p class="do-none">点「预演」查看本次会带上的条目。</p></div>
+        <p class="do-hint">勾选即保存。只想用自己选的条目，关闭自动挑选即可。</p>
+        <div class="do-lore-searchbar">
+          <input class="do-input" type="search" aria-label="搜索世界书条目" data-lore-search placeholder="搜索标题、书名或正文" spellcheck="false">
+          <button type="button" class="do-btn" data-act="lore-reset-filters">重置筛选</button>
+        </div>
+        <div class="do-lore-filters">
+          <select class="do-select" aria-label="世界书" data-lore-book></select>
+          <select class="do-select" aria-label="分类" data-lore-prefix></select>
+        </div>
+        <div class="do-lore-line">
+          <label class="do-switch"><input type="checkbox" data-lore-only-selected> 只看已选 <b data-lore-count>0</b></label>
+          <button type="button" class="do-mini" data-act="lore-batch" disabled>全选匹配项</button>
+        </div>
+        <div class="do-lore-groups" data-lore-list><p class="do-none">正在读取世界书…</p></div>
+        <div class="do-lore-line">
+          <span class="do-hint" data-lore-status aria-live="polite">读取中…</span>
+          <button type="button" class="do-mini" data-act="lore-refresh">重新读取</button>
+        </div>
       </div>
-
-      <div class="do-card">
-        <div class="do-cardtitle">分世界书 × 前缀分类勾选 <span class="do-tag" data-lore-status>未读取</span></div>
-        <p class="do-hint">全部实时读取绑定卡的世界书原文、禁止自整理。可跨书叠加勾选，并把每轮选择存为方案随时切回。</p>
-
-        <div class="do-profile-box" data-lore-bind-box>
-          <div class="do-cardtitle" style="margin-bottom:6px">📌 绑定角色卡（限定世界书） <span class="do-tag" data-lore-bind-tag>检测中…</span></div>
-          <p class="do-hint" style="margin-bottom:8px">开启后仅允许查看和勾选当前绑定角色卡所绑定的世界书，避免误选其他卡的设定。</p>
-          <div class="do-grid two">
-            <label class="do-field"><span>选择绑定角色卡</span>
-              <select class="do-select" data-lore-bind-char></select></label>
-            <div class="do-actions" style="align-items:flex-end;margin-top:0">
-              <button class="do-btn primary" data-act="lore-bind-current">📌 绑定当前卡</button>
-            </div>
-          </div>
+      <details class="do-card do-lore-extra">
+        <summary>自动挑选结果与排除</summary>
+        <div class="do-actions">
+          <button class="do-btn" data-act="lore-route-preview">重新预演</button>
+          <button class="do-btn ghost" data-act="lore-route-clear-excluded">恢复被排除条目</button>
         </div>
-
+        <div class="do-lore-route" data-lore-route-list></div>
+      </details>
+      <details class="do-card do-lore-extra">
+        <summary>推荐与已存方案</summary>
         <div class="do-profile-box">
           <div class="do-inline-row">
             <input class="do-input" data-lore-profile-name spellcheck="false" placeholder="给当前世界书选择命名（留空自动编号）">
@@ -307,9 +314,7 @@ function buildPanelHtml() {
           <div class="do-actions">
             <button class="do-btn primary" data-act="lore-profile-save">💾 存为方案</button>
             <button class="do-btn" data-act="lore-round-record">📌 记录本轮</button>
-            <button class="do-btn" data-act="lore-recommend">✨ 建角推荐(DLC优先)</button>
-            <button class="do-btn ghost" data-act="lore-refresh">↻ 读库</button>
-            <button class="do-btn ghost" data-act="lore-clear">清空</button>
+            <button class="do-btn" data-act="lore-recommend">使用建角推荐</button>
           </div>
           <div class="do-grid two" style="margin-top:8px">
             <label class="do-field"><span>已存方案 / 每轮快照</span>
@@ -320,45 +325,31 @@ function buildPanelHtml() {
             </div>
           </div>
         </div>
-
-        <div class="do-grid two">
-          <label class="do-field"><span>绑定世界书（DLC 排前）</span>
-            <select class="do-select" data-lore-book></select></label>
-          <label class="do-field"><span>条目前缀分类</span>
-            <select class="do-select" data-lore-prefix></select></label>
-        </div>
-        <div class="do-grid two">
-          <label class="do-field"><span>搜索条目</span>
-            <input class="do-input" data-lore-search placeholder="按标题或原文内容筛选" spellcheck="false"></label>
-          <label class="do-field"><span>字数预算（0=不截断，默认 60000）</span>
-            <input class="do-input" data-lore-budget type="number" min="0" step="1000" value="60000"></label>
-        </div>
-        <p class="do-hint">预算只限制世界书原文；生成时还会叠加系统提示与范例，过大可能超出模型上下文。自动挑选按预算从上往下装，超出会提示截断条数。</p>
-        <div class="do-switchrow">
-          <label class="do-switch"><input type="checkbox" data-lore-only-selected> 只看手动已勾条目</label>
-          <label class="do-switch"><input type="checkbox" data-lore-strip checked> 发送时隐藏工坊元注释(&lt;%#...%&gt;)</label>
-        </div>
-
-        <div class="do-lore-groups" data-lore-list></div>
-
-        <label class="do-field" style="margin-top:8px"><span>手动补充（无书库或临时补充设定）</span>
-          <textarea class="do-input do-lore-manual" data-lore-manual rows="3" spellcheck="false"
-            placeholder="把要模型遵守的设定直接贴在这里"></textarea></label>
+      </details>
+      <details class="do-card do-lore-extra">
+        <summary>补充设定与字数预算</summary>
+        <label class="do-field"><span>世界书字数预算（0 表示不限）</span>
+          <input class="do-input" data-lore-budget type="number" min="0" step="1000" value="60000"></label>
+        <label class="do-switch"><input type="checkbox" data-lore-strip checked> 发送时隐藏工坊元注释</label>
+        <label class="do-field"><span>补充设定</span>
+          <textarea class="do-input do-lore-manual" data-lore-manual rows="3" spellcheck="false" placeholder="临时补充需要遵守的设定"></textarea></label>
         <div class="do-actions">
-          <button class="do-btn" data-act="lore-save">保存手动补充与预算</button>
+          <button class="do-btn" data-act="lore-save">保存补充与预算</button>
+          <button class="do-btn ghost" data-act="lore-clear">清空手选、补充和排除记录</button>
         </div>
-      </div>
+      </details>
     </section>
 
     <section class="do-pane" data-pane="settings" hidden>
       <div class="do-set-head">
         <button class="do-btn ghost do-btn-tiny" data-act="settings-back">← 返回</button>
         <div class="do-cardtitle" style="margin:0">⚙ 设置</div>
-        <span class="do-tag" data-settings-tag>模型 · 提示词 · 数据 · 配色</span>
+        <span class="do-tag" data-settings-tag>接口 · 角色卡 · 提示词 · 数据 · 配色</span>
       </div>
 
       <div class="do-settabs" role="tablist">
         <button class="do-settab on" data-settab="api">接口</button>
+        <button class="do-settab" data-settab="binding">角色卡绑定</button>
         <button class="do-settab" data-settab="prompts">提示词</button>
         <button class="do-settab" data-settab="export">数据出口</button>
         <button class="do-settab" data-settab="appearance">界面配色</button>
@@ -404,6 +395,18 @@ function buildPanelHtml() {
             <button class="do-btn ghost" data-act="clear-llm">清除</button>
           </div>
           <div class="do-status" data-llm-status></div>
+        </div>
+      </div>
+
+      <div class="do-setpane" data-setpane="binding" hidden>
+        <div class="do-card">
+          <div class="do-cardtitle">世界书来源</div>
+          <label class="do-field"><span>绑定角色卡</span>
+            <select class="do-select" data-lore-bind-char></select>
+          </label>
+          <p class="do-hint" data-lore-bind-tag aria-live="polite"></p>
+          <p class="do-hint">默认跟随当前聊天。指定角色卡后，手动选择和自动挑选都只读取这张卡的主世界书和附加世界书中已启用的条目。切换来源会移除范围外的勾选和排除记录。</p>
+          <div class="do-actions"><button class="do-btn" data-act="lore-bind-current">恢复跟随当前卡</button></div>
         </div>
       </div>
 
@@ -654,7 +657,7 @@ function switchTab(name) {
 
 function switchSettingsSub(sub) {
   if (!UI.root) return;
-  if (!['api', 'prompts', 'export', 'appearance'].includes(sub)) sub = 'api';
+  if (!['api', 'binding', 'prompts', 'export', 'appearance'].includes(sub)) sub = 'api';
   UI.state.settingsSub = sub;
   UI.root.querySelectorAll('[data-settab]').forEach(b => b.classList.toggle('on', b.dataset.settab === sub));
   UI.root.querySelectorAll('[data-setpane]').forEach(p => {
@@ -662,6 +665,7 @@ function switchSettingsSub(sub) {
     p.classList.toggle('on', on);
     p.hidden = !on;
   });
+  if (sub === 'binding') renderCardBinding();
   if (sub === 'prompts') renderPromptsPanel();
   if (sub === 'appearance') fillThemeForm();
 }
@@ -1933,7 +1937,7 @@ function applyEditJson() {
 /* ---------- 30c_ui_panels.js ---------- */
 /* 30c_ui_panels.js */
 /* ---------- 分世界书 × 条目前缀自动分类 + 自动挑选 + 每轮选择保存 ---------- */
-const LORE_UI = { books: [], book: '__all__', prefix: '__all__', info: null, route: null, lastGroups: null };
+const LORE_UI = { books: [], book: '__all__', prefix: '__all__', info: null, limit: 60, autoKeys: new Set() };
 
 function loreSelectedSet() {
   const set = new Set();
@@ -1998,7 +2002,7 @@ function renderLoreProfilesSelect() {
 function renderLorePrefixOptions() {
   const sel = UI.root.querySelector('[data-lore-prefix]');
   if (!sel) return;
-  const counts = {};
+  const counts = Object.create(null);
   const wantBook = LORE_UI.book;
   LORE_UI.books.forEach(b => {
     if (wantBook !== '__all__' && b.name !== wantBook) return;
@@ -2008,106 +2012,106 @@ function renderLorePrefixOptions() {
   });
   const cats = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
   const total = cats.reduce((s, c) => s + counts[c], 0);
-  const opts = [`<option value="__all__">全部前缀分类（${total} 条）</option>`]
+  const opts = [`<option value="__all__">全部分类（${total} 条）</option>`]
     .concat(cats.map(c => `<option value="${esc(c)}">${esc(c)}（${counts[c]}）</option>`));
   sel.innerHTML = opts.join('');
   if (LORE_UI.prefix !== '__all__' && !counts[LORE_UI.prefix]) LORE_UI.prefix = '__all__';
   sel.value = LORE_UI.prefix;
 }
 
-function renderLoreEntries() {
-  const listEl = UI.root.querySelector('[data-lore-list]');
-  if (!listEl) return;
-  if (!LORE_UI.books.length) {
-    const binding = typeof getCardBinding === 'function' ? getCardBinding() : null;
-    if (binding && binding.inHost) {
-      listEl.innerHTML = `<p class="do-none">当前绑定卡「${esc(binding.effectiveCharName || '未命名')}」没有绑定任何世界书；受绑定限制，已屏蔽其他未绑定世界书。</p>`;
-    } else {
-      listEl.innerHTML = '<p class="do-none">没读到酒馆世界书；可在下面手动补充。</p>';
+function filterLoreRows(books, selection, book, prefix, query, onlySelected) {
+  const rows = [];
+  let selectedCount = 0;
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  for (const b of books) {
+    for (const e of b.entries) {
+      const key = b.name + '#' + Number(e.uid);
+      const checked = selection.has(key);
+      if (checked) selectedCount++;
+      if (onlySelected && !checked) continue;
+      if (book !== '__all__' && b.name !== book) continue;
+      if (prefix !== '__all__' && e.category !== prefix) continue;
+      if (words.length) {
+        const title = [b.name, e.category, e.subCategory, e.comment].join(' ').toLowerCase();
+        let body;
+        if (!words.every(word => title.includes(word) || (body ??= e.content.toLowerCase()).includes(word))) continue;
+      }
+      rows.push({ book: b.name, uid: e.uid, key, checked, entry: e });
     }
-    return;
   }
-  const q = ((UI.root.querySelector('[data-lore-search]') && UI.root.querySelector('[data-lore-search]').value) || '').trim().toLowerCase();
-  const onlySel = UI.state.loreOnlySelected;
-  const set = loreSelectedSet();
-  const excludedSet = new Set((getLoreState().excluded || []).map(loreEntryKey));
-  const autoRoute = currentAutoRoute();
-  const autoSet = new Set(((autoRoute && autoRoute.picked) || [])
-    .filter(entry => !excludedSet.has(loreEntryKey(entry)))
-    .map(loreEntryKey));
-
-  const pool = [];
-  LORE_UI.books.forEach(b => {
-    if (LORE_UI.book !== '__all__' && b.name !== LORE_UI.book) return;
-    b.entries.forEach(e => {
-      if (LORE_UI.prefix !== '__all__' && e.category !== LORE_UI.prefix) return;
-      const isSel = set.has(b.name + '#' + Number(e.uid));
-      if (onlySel && !isSel) return;
-      if (q && !e.comment.toLowerCase().includes(q) && !e.content.toLowerCase().includes(q) && !b.name.toLowerCase().includes(q)) return;
-      pool.push(Object.assign({}, e, { book: b.name, checked: isSel }));
-    });
-  });
-
-  if (!pool.length) {
-    listEl.innerHTML = '<p class="do-none">当前筛选下没有匹配的条目。</p>';
-    return;
-  }
-
-  // 按「前缀分类」自动分组折叠
-  const groups = new Map();
-  pool.forEach(e => {
-    const gKey = LORE_UI.book === '__all__' ? `${e.category}` : `${e.category}${e.subCategory ? ' · ' + e.subCategory : ''}`;
-    if (!groups.has(gKey)) groups.set(gKey, []);
-    groups.get(gKey).push(e);
-  });
-
-  LORE_UI.lastGroups = groups;
-  const html = [];
-  const autoOpen = groups.size <= 3 || !!q || onlySel;
-  for (const [gName, items] of groups) {
-    const selInGroup = items.filter(x => x.checked).length;
-    html.push(`<details class="do-lore-group"${autoOpen ? ' open' : ''}>
-      <summary class="do-lore-group-head">
-        <span class="do-lore-group-title">${esc(gName)} <i>(${selInGroup}/${items.length})</i></span>
-        <span class="do-lore-group-acts">
-          <button type="button" class="do-mini" data-act="lore-group-on" data-group-key="${esc(gName)}">全选</button>
-          <button type="button" class="do-mini" data-act="lore-group-off" data-group-key="${esc(gName)}">清空</button>
-        </span>
-      </summary>
-      <div class="do-lore-group-body">
-        ${items.map(e => `
-          <label class="do-lore-item">
-            <input type="checkbox" data-lore-uid="${Number(e.uid) || 0}" data-lore-book="${esc(e.book)}"${e.checked ? ' checked' : ''}>
-            <span>
-              <b>
-                <em class="do-badge do-badge-${esc(e.source)}">${e.source === 'dlc' ? 'DLC' : (e.source === 'base' ? '原版' : '自建')}</em>
-                ${esc(e.comment)}
-              </b>
-              <i>${esc(e.book)} · ${Number(e.content.length) || 0} 字${autoSet.has(e.book + '#' + Number(e.uid)) ? ' · <em class="do-auto-flag">自动</em>' : ''}</i>
-            </span>
-          </label>`).join('')}
-      </div>
-    </details>`);
-  }
-  listEl.innerHTML = html.join('');
+  return { rows, selectedCount };
 }
 
-async function updateLoreStatusBar() {
+function loreResults() {
+  return filterLoreRows(LORE_UI.books, loreSelectedSet(), LORE_UI.book, LORE_UI.prefix,
+    UI.root.querySelector('[data-lore-search]').value, UI.state.loreOnlySelected);
+}
+
+function updateLoreControls({ rows, selectedCount }) {
+  UI.root.querySelector('[data-lore-count]').textContent = selectedCount;
+  const batch = UI.root.querySelector('[data-act="lore-batch"]');
+  const all = rows.length && rows.every(r => r.checked);
+  if (batch.dataset.armed) {
+    clearTimeout(UI.confirmTimers.get(batch.dataset.armed));
+    UI.confirmTimers.delete(batch.dataset.armed);
+    delete batch.dataset.armed;
+    delete batch.dataset.origText;
+    batch.classList.remove('armed');
+  }
+  batch.disabled = !rows.length;
+  batch.textContent = !rows.length ? '无匹配条目' : (all ? '取消勾选' : '全选') + '这 ' + rows.length + ' 条';
+}
+
+function resetLoreFilters(onlySelected) {
+  LORE_UI.book = LORE_UI.prefix = '__all__';
+  UI.state.loreOnlySelected = onlySelected;
+  UI.root.querySelector('[data-lore-only-selected]').checked = onlySelected;
+  UI.root.querySelector('[data-lore-search]').value = '';
+  UI.root.querySelector('select[data-lore-book]').value = '__all__';
+  saveLoreState({ book: LORE_UI.book, prefix: LORE_UI.prefix });
+  renderLorePrefixOptions();
+  renderLoreEntries();
+}
+
+function renderLoreEntries(keepPosition = false) {
+  const list = UI.root.querySelector('[data-lore-list]');
+  const previous = keepPosition ? list.scrollTop : 0;
+  const result = loreResults();
+  updateLoreControls(result);
+  const { rows } = result;
+  if (!rows.length) {
+    const empty = !LORE_UI.books.length ? '没有可用的世界书，请检查「设置 → 角色卡绑定」。'
+      : UI.state.loreOnlySelected && !result.selectedCount ? '还没有手动勾选条目。取消「只看已选」即可继续选择。'
+      : '没有匹配的条目，请换个关键词或重置筛选。';
+    list.innerHTML = '<p class="do-none">' + empty + '</p>';
+    return;
+  }
+  if (!keepPosition) LORE_UI.limit = 60;
+  const visible = rows.slice(0, LORE_UI.limit);
+  list.innerHTML = visible.map(({ entry: e, book, uid, key, checked }) => `
+    <label class="do-lore-item">
+      <input type="checkbox" data-lore-uid="${Number(uid)}" data-entry-book="${esc(book)}"${checked ? ' checked' : ''}>
+      <span><b>${esc(e.comment)}</b>
+        <i>${esc(book)} · ${esc(e.category)} · ${e.content.length} 字 <em class="do-auto-flag" data-auto-key="${esc(key)}"${LORE_UI.autoKeys.has(key) ? '' : ' hidden'}>自动</em></i>
+      </span>
+    </label>`).join('') + (visible.length < rows.length
+      ? `<button class="do-btn" data-act="lore-more">显示更多（已显示 ${visible.length} / ${rows.length}）</button>` : '');
+  list.scrollTop = previous;
+}
+
+async function updateLoreStatusBar(result) {
   if (!UI.root) return;
   const status = UI.root.querySelector('[data-lore-status]');
   if (!status) return;
   const st = getLoreState();
-  const effective = await getEffectiveLoreEntries({ context: uiLoreContext(), books: LORE_UI.books });
+  const effective = result || await getEffectiveLoreEntries({ context: uiLoreContext(), books: LORE_UI.books });
   if (!UI.root) return;
   const assembly = assembleLoreText(effective.entries, Number(st.budget), {
     stripWorkshopMeta: st.stripWorkshopMeta,
     manual: st.manual,
   });
   const bgtLabel = Number(st.budget) > 0 ? `${st.budget} 字` : '不限';
-  const manualCount = effective.entries.filter(e => e.manual).length;
-  const autoCount = effective.entries.length - manualCount;
-  const autoLabel = st.auto === false ? '关' : autoCount;
-  status.textContent = `${LORE_UI.books.length} 本书 · 自动 ${autoLabel} + 手动 ${manualCount} · ${assembly.chars}/${bgtLabel}`;
+  status.textContent = `预计发送 ${assembly.usedEntries.length} 条 · ${assembly.chars} / ${bgtLabel}`;
 }
 
 async function renderLoreRoutePreview() {
@@ -2129,12 +2133,12 @@ async function renderLoreRoutePreview() {
   const budget = Number(st.budget);
   const excludedSet = new Set((st.excluded || []).map(loreEntryKey));
   const shown = route ? route.picked.filter(entry => !excludedSet.has(loreEntryKey(entry))) : [];
-  const manualCount = effective.entries.filter(entry => entry.manual).length;
+  const manualCount = effective.manualCount;
   const ctxBits = [ctx.raceName, ctx.faction, ctx.level ? 'Lv.' + ctx.level : ''].filter(Boolean).join(' · ');
 
   const summary = [
     `任务：${ctx.label}｜上下文：${ctxBits || '未掷骰（按通用规则）'}`,
-    `自动 ${st.auto === false ? '关' : shown.length} 条 + 手动 ${manualCount} 条`,
+    `自动 ${st.auto === false ? '关' : shown.length} · 手动 ${manualCount} 条`,
     `生效 ${effective.entries.length} 条`,
     `预算 ${budget > 0 ? budget + ' 字' : '不限'}`,
   ];
@@ -2144,7 +2148,7 @@ async function renderLoreRoutePreview() {
   if (st.auto === false) {
     html.push('<p class="do-none">自动挑选已关闭：本次只发送手动勾选的条目。</p>');
   } else if (!route || !shown.length) {
-    html.push('<p class="do-none">本次没有规则命中的条目；可在下方手动勾选补充。</p>');
+    html.push('<p class="do-none">本次没有规则命中的条目；可在上方手动勾选补充。</p>');
   } else {
     html.push('<div class="do-route-items">');
     shown.forEach(entry => {
@@ -2169,18 +2173,50 @@ async function renderLoreRoutePreview() {
     html.push('</div>');
   }
   host.innerHTML = html.join('');
-  await updateLoreStatusBar();
+  LORE_UI.autoKeys = new Set(shown.map(loreEntryKey));
+  UI.root.querySelectorAll('[data-auto-key]').forEach(flag => {
+    flag.hidden = !LORE_UI.autoKeys.has(flag.dataset.autoKey);
+  });
+  await updateLoreStatusBar(effective);
+}
+
+function renderCardBinding() {
+  const binding = getCardBinding();
+  const select = UI.root.querySelector('[data-lore-bind-char]');
+  const chars = listHostCharacters();
+  const selected = binding.boundCharKey;
+  const missing = selected && !chars.some(c => c.key === selected);
+  select.innerHTML = '<option value="">自动跟随当前聊天</option>'
+    + (missing ? `<option value="${esc(selected)}">${esc(binding.boundCharName || selected)}（不可用）</option>` : '')
+    + chars.map(c => `<option value="${esc(c.key)}">${esc(c.name)}${c.primaryWorld ? ' · ' + esc(c.primaryWorld) : ''}</option>`).join('');
+  select.value = selected;
+  UI.root.querySelector('[data-act="lore-bind-current"]').disabled = !selected;
+  UI.root.querySelector('[data-lore-bind-tag]').textContent = missing ? '找不到已绑定的角色卡，请重新选择。'
+    : (binding.effectiveCharName || '当前聊天') + ' · ' + (binding.allowedBooks.join('、') || '未检测到世界书');
+}
+
+function changeCardBinding(key) {
+  const card = key && listHostCharacters().find(c => c.key === key);
+  if (key && !card) { renderCardBinding(); return; }
+  const binding = card ? bindCard(card.key, card.name) : unbindCard();
+  ++_loreTabReqSeq;
+  ++_loreRouteReqSeq;
+  renderCardBinding();
+  const foot = UI.root.querySelector('[data-foot-info]');
+  if (foot) foot.textContent = binding.effectiveCharName ? '绑定卡：' + binding.effectiveCharName : '命定之诗与黄昏之歌 v4.3';
+  toast(card ? '已绑定 ' + card.name : '已恢复跟随当前卡');
 }
 
 async function renderLoreTab() {
   if (!UI.root) return;
   const reqSeq = ++_loreTabReqSeq;
   const status = UI.root.querySelector('[data-lore-status]');
-  const sel = UI.root.querySelector('[data-lore-book]');
+  const sel = UI.root.querySelector('select[data-lore-book]');
   if (!status || !sel) return;
   status.textContent = '读取中…';
   const info = await getLoreInfo({ context: uiLoreContext() });
   if (reqSeq !== _loreTabReqSeq || !UI.root) return;
+  LORE_UI.autoKeys.clear();
   LORE_UI.books = info.books;
   LORE_UI.info = info;
   const state = getLoreState();
@@ -2192,34 +2228,10 @@ async function renderLoreTab() {
 
   const autoEl = UI.root.querySelector('[data-lore-auto]');
   if (autoEl) autoEl.checked = state.auto !== false;
-  const autoTag = UI.root.querySelector('[data-lore-auto-tag]');
-  if (autoTag) autoTag.textContent = state.auto !== false ? '已开启' : '已关闭';
-
-  // 渲染绑定卡选择器与状态标签
-  const bindTag = UI.root.querySelector('[data-lore-bind-tag]');
-  const bindSel = UI.root.querySelector('[data-lore-bind-char]');
-  const binding = info.binding || (typeof getCardBinding === 'function' ? getCardBinding() : null);
-  if (bindTag && binding) {
-    if (binding.inHost) {
-      bindTag.textContent = binding.effectiveCharName
-        ? `已绑「${binding.effectiveCharName}」· ${binding.allowedBooks.length} 本书`
-        : '未检测到打开的角色卡';
-    } else {
-      bindTag.textContent = '本地演示（未连酒馆）';
-    }
-  }
-  if (bindSel && typeof listHostCharacters === 'function') {
-    const chars = listHostCharacters();
-    const curVal = (binding && binding.boundCharKey) || '';
-    const curAutoName = (binding && binding.effectiveCharName) || '跟随当前聊天卡';
-    bindSel.innerHTML = `<option value="">自动跟随当前卡（${esc(curAutoName)}）</option>`
-      + chars.map(c => `<option value="${esc(c.key)}"${c.key === curVal ? ' selected' : ''}>${esc(c.name)}${c.primaryWorld ? ' · 主书: ' + esc(c.primaryWorld) : ''}</option>`).join('');
-    bindSel.value = chars.some(c => c.key === curVal) ? curVal : '';
-  }
 
   const totalEntries = info.books.reduce((s, b) => s + b.entries.length, 0);
-  sel.innerHTML = `<option value="__all__">全部绑定世界书（生效 ${info.effectiveCount || 0} / 共 ${totalEntries} 条）</option>`
-    + info.books.map(b => `<option value="${esc(b.name)}">${b.isDlc ? '[DLC] ' : ''}${esc(b.name)}（${b.effectiveCount || 0}/${b.entries.length}）</option>`).join('');
+  sel.innerHTML = `<option value="__all__">全部世界书（${totalEntries} 条）</option>`
+    + info.books.map(b => `<option value="${esc(b.name)}">${b.isDlc ? '[DLC] ' : ''}${esc(b.name)}（${b.entries.length} 条）</option>`).join('');
   sel.value = LORE_UI.book;
 
   const manual = UI.root.querySelector('[data-lore-manual]');
@@ -3802,19 +3814,19 @@ async function onAction(act, el) {
     case 'edit-apply-json': applyEditJson(); break;
 
     /* ----- 世界书绑定卡、勾选与方案保存 ----- */
-    case 'lore-bind-current': {
-      if (typeof unbindCard === 'function') unbindCard();
-      await renderLoreTab();
-      const bnd = typeof getCardBinding === 'function' ? getCardBinding() : null;
-      toast(bnd && bnd.effectiveCharName ? `已绑定当前卡「${bnd.effectiveCharName}」（${bnd.allowedBooks.length} 本书）` : '已切回跟随当前角色卡', 2800);
-      break;
-    }
+    case 'lore-bind-current': changeCardBinding(''); break;
     case 'lore-save': saveLoreManualAndBudget(); break;
     case 'lore-refresh': renderLoreTab(); break;
     case 'lore-recommend': {
-      const r = await autoSelectRecommendedLore(LORE_UI.books);
-      await renderLoreTab();
-      toast(`已按 DLC 优先勾选 ${r.count} 条建角核心设定（作为手动补充）`, 3200);
+      if (!LORE_UI.books.length) { toast('没有可用的世界书'); break; }
+      const apply = async () => {
+        const r = await autoSelectRecommendedLore(LORE_UI.books);
+        resetLoreFilters(true);
+        await renderLoreRoutePreview();
+        toast('已选择 ' + r.count + ' 条建角推荐');
+      };
+      if (loreSelectedSet().size) confirmTwice('recommend', el, '确认替换手选条目', () => runUiAsync(apply()));
+      else await apply();
       break;
     }
     case 'lore-route-preview': {
@@ -3842,23 +3854,36 @@ async function onAction(act, el) {
       toast('已恢复该条目');
       break;
     }
-    case 'lore-clear': {
-      setLoreSelection([]);
-      setLoreManual('');
-      clearLoreExcluded();
-      const manual = UI.root.querySelector('[data-lore-manual]');
-      if (manual) manual.value = '';
-      await renderLoreTab();
-      toast('已清空手动选择与排除记录；自动挑选仍按开关生效');
+    case 'lore-reset-filters': resetLoreFilters(false); break;
+    case 'lore-more':
+      LORE_UI.limit += 60;
+      renderLoreEntries(true);
+      break;
+    case 'lore-batch': {
+      const { rows } = loreResults();
+      if (!rows.length) break;
+      const checked = rows.some(r => !r.checked);
+      const apply = () => {
+        setLoreGroupSelection(rows, checked);
+        renderLoreEntries(true);
+        runUiAsync(renderLoreRoutePreview());
+      };
+      if (rows.length > 20 || (!checked && rows.length > 1)) {
+        const key = 'lore-batch';
+        confirmTwice(key, el, checked ? '确认全选 ' + rows.length + ' 条' : '确认取消 ' + rows.length + ' 条', apply);
+      } else apply();
       break;
     }
-    case 'lore-group-on':
-    case 'lore-group-off': {
-      const groupKey = el && el.dataset.groupKey;
-      const rawItems = (LORE_UI.lastGroups && groupKey != null && LORE_UI.lastGroups.get(groupKey)) || [];
-      const entries = rawItems.map(x => ({ book: x.book, uid: x.uid }));
-      setLoreGroupSelection(entries, act === 'lore-group-on');
-      await renderLoreTab();
+    case 'lore-clear': {
+      confirmTwice('clear-lore', el, '再点确认清空', () => {
+        setLoreSelection([]);
+        setLoreManual('');
+        clearLoreExcluded();
+        UI.root.querySelector('[data-lore-manual]').value = '';
+        resetLoreFilters(false);
+        runUiAsync(renderLoreRoutePreview());
+        toast('已清空手选、补充和排除记录');
+      });
       break;
     }
     case 'lore-profile-save': {
@@ -4233,6 +4258,7 @@ function mountUI() {
       debounceUiSearch('assemble', () => runUiAsync(renderAssembleSection()), 150);
     }
     if (ev.target.matches('[data-lore-search]')) {
+      UI.root.querySelector('[data-act="lore-batch"]').disabled = true;
       debounceUiSearch('lore', () => renderLoreEntries(), 150);
     }
     if (ev.target.matches('[data-preset-search]')) {
@@ -4310,14 +4336,10 @@ function mountUI() {
       return;
     }
     if (ev.target.matches('[data-lore-bind-char]')) {
-      const selEl = ev.target;
-      const key = selEl.value;
-      const text = selEl.options[selEl.selectedIndex] ? selEl.options[selEl.selectedIndex].textContent.split('·')[0].trim() : '';
-      if (typeof bindCard === 'function') bindCard(key, key ? text : '');
-      await renderLoreTab();
+      changeCardBinding(ev.target.value);
       return;
     }
-    if (ev.target.matches('[data-lore-book]')) {
+    if (ev.target.matches('select[data-lore-book]')) {
       LORE_UI.book = ev.target.value;
       saveLoreState({ book: LORE_UI.book });
       renderLorePrefixOptions();
@@ -4329,13 +4351,11 @@ function mountUI() {
       renderLoreEntries();
     }
     if (ev.target.matches('[data-lore-only-selected]')) {
-      UI.state.loreOnlySelected = !!ev.target.checked;
-      renderLoreEntries();
+      if (ev.target.checked) resetLoreFilters(true);
+      else { UI.state.loreOnlySelected = false; renderLoreEntries(); }
     }
     if (ev.target.matches('[data-lore-auto]')) {
       setLoreAuto(!!ev.target.checked);
-      const tag = UI.root.querySelector('[data-lore-auto-tag]');
-      if (tag) tag.textContent = ev.target.checked ? '已开启' : '已关闭';
       renderLoreEntries();
       await renderLoreRoutePreview();
       toast(ev.target.checked ? '已开启自动挑选：生成时按任务自动选条目' : '已关闭自动挑选：只发送手动勾选的条目', 2800);
@@ -4346,18 +4366,11 @@ function mountUI() {
       await renderLoreRoutePreview();
     }
     if (ev.target.matches('[data-lore-uid]')) {
-      toggleLoreEntry(ev.target.dataset.loreBook, Number(ev.target.dataset.loreUid), !!ev.target.checked);
-      const grp = ev.target.closest('.do-lore-group');
-      if (grp) {
-        const cntEl = grp.querySelector('.do-lore-group-title i');
-        if (cntEl) {
-          const allBoxes = grp.querySelectorAll('[data-lore-uid]');
-          let chk = 0;
-          allBoxes.forEach(c => { if (c.checked) chk++; });
-          cntEl.textContent = `(${chk}/${allBoxes.length})`;
-        }
-      }
+      toggleLoreEntry(ev.target.dataset.entryBook, Number(ev.target.dataset.loreUid), ev.target.checked);
+      if (UI.state.loreOnlySelected) renderLoreEntries(true);
+      else updateLoreControls(loreResults());
       await renderLoreRoutePreview();
+      return;
     }
     if (ev.target.matches('[data-llm="mode"]')) {
       if (ev.target.value === 'profile') renderConnectionProfilesSelect();
