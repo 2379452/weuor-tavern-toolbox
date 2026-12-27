@@ -1,40 +1,128 @@
 const modules = [
-    ['tavern-optimize-helper', '优化助手'],
-    ['variable-quick-edit', '变量速改'],
-    ['button-layout', '按钮排版台'],
-    ['destiny-opening', '命定开局生成器'],
+    ['tavern-optimize-helper', '优化助手', '设置'],
+    ['variable-quick-edit', '变量速改', '编辑', () => window.__VQE__.panel.open()],
+    ['button-layout', '按钮排版台', '排版', () => window.ButtonLayout.open()],
+    ['destiny-opening', '命定开局生成器', '开局', () => window.DestinyOpening.open()],
 ];
 
+function scheduleOpening(load) {
+    const selector = 'iframe[id^="TH-message--"]';
+    if (document.querySelector(selector)) return load();
+    let started = false;
+    function run() {
+        if (started) return;
+        started = true;
+        observer.disconnect();
+        load();
+    }
+    const observer = new MutationObserver(records => {
+        for (const record of records) {
+            for (const node of record.addedNodes) {
+                if (node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector))) return run();
+            }
+        }
+    });
+    observer.observe(document.querySelector('#chat') || document.body, { childList: true, subtree: true });
+    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1500 });
+    else setTimeout(run, 200);
+}
+
 function start() {
-    const panel = document.createElement('details');
-    panel.innerHTML = '<summary>酒馆工具箱</summary><p>模块开关保存在当前浏览器，刷新后生效。请先停用对应独立插件。</p>';
-    for (const [id, name] of modules) {
+    if (window.__weuorToolboxStarted) return;
+    window.__weuorToolboxStarted = true;
+    const panel = document.createElement('div');
+    panel.id = 'weuor-toolbox';
+    panel.className = 'inline-drawer';
+    panel.innerHTML = `
+        <div class="inline-drawer-toggle inline-drawer-header">
+            <b>酒馆工具箱</b>
+            <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+        </div>
+        <div class="inline-drawer-content">
+            <div class="weuor-controls"></div>
+            <small>开关刷新后生效，请勿同时启用对应独立插件。</small>
+            <div id="weuor-helper" hidden></div>
+        </div>`;
+    const content = panel.querySelector('.weuor-controls');
+    const helper = panel.querySelector('#weuor-helper');
+    for (const [id, name, action, open] of modules) {
         const key = 'weuor-tavern-toolbox:' + id;
         const label = document.createElement('label');
         label.className = 'checkbox_label';
         const input = document.createElement('input');
         input.type = 'checkbox';
         input.checked = localStorage.getItem(key) !== 'off';
-        input.onchange = () => localStorage.setItem(key, input.checked ? 'on' : 'off');
+        const enabled = input.checked;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'menu_button';
+        button.setAttribute('aria-label', name + ' · ' + action);
+        if (!open) {
+            button.setAttribute('aria-controls', helper.id);
+            button.setAttribute('aria-expanded', 'false');
+            helper.textContent = '正在加载设置…';
+        }
+        let ready = false;
+        let showSettings;
+        const update = () => {
+            const pending = input.checked !== enabled;
+            button.disabled = pending || !ready;
+            button.textContent = pending ? '待刷新' : !enabled ? '未启用' : !ready ? '加载中' :
+                !open && !helper.hidden ? '收起' : action;
+        };
+        input.onchange = () => {
+            localStorage.setItem(key, input.checked ? 'on' : 'off');
+            update();
+        };
+        button.onclick = async () => {
+            if (!open) {
+                helper.hidden = !helper.hidden;
+                button.setAttribute('aria-expanded', String(!helper.hidden));
+                update();
+                if (!helper.hidden) await showSettings();
+                return;
+            }
+            try { await open(); }
+            catch (error) {
+                console.error('[酒馆工具箱]', name, error);
+                window.toastr?.error(name + '打开失败');
+            }
+        };
+        update();
         label.append(input, name);
-        panel.append(label);
+        content.append(label, button);
         if (!input.checked) continue;
 
         const load = () => {
-            const css = document.createElement('link');
-            css.rel = 'stylesheet';
-            css.href = new URL('./' + id + '/style.css', import.meta.url).href;
-            document.head.append(css);
-            import('./' + id + '/index.js').catch(error => {
+            if (id !== 'variable-quick-edit' && id !== 'destiny-opening') {
+                const css = document.createElement('link');
+                css.rel = 'stylesheet';
+                css.href = new URL('./' + id + '/style.css', import.meta.url).href;
+                document.head.append(css);
+            }
+            import('./' + id + '/index.js').then(module => {
+                showSettings = module.showSettings;
+                ready = true;
+                update();
+            }).catch(error => {
+                button.textContent = '失败';
                 label.append('（加载失败）');
                 console.error('[酒馆工具箱]', name, error);
             });
         };
         if (id !== 'destiny-opening') load();
-        else if (window.requestIdleCallback) window.requestIdleCallback(load, { timeout: 1500 });
-        else setTimeout(load, 200);
+        else scheduleOpening(load);
     }
-    document.querySelector('#extensions_settings2, #extensions_settings')?.prepend(panel);
+    const mount = () => {
+        const container = document.querySelector('#extensions_settings2, #extensions_settings, #extensions_settings_content');
+        if (container) container.prepend(panel);
+        return !!container;
+    };
+    if (!mount()) {
+        const observer = new MutationObserver(() => { if (mount()) observer.disconnect(); });
+        observer.observe(document.body, { childList: true, subtree: true });
+        setTimeout(() => observer.disconnect(), 30000);
+    }
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

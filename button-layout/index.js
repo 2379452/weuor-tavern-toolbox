@@ -461,6 +461,14 @@
 
   function applyBalls() {
     const hidden = new Set(cfg.balls.hidden);
+    // No saved rules to replay: the panel and explicit scan still discover on demand.
+    if (hidden.size === 0) {
+      for (const el of ballEls.values()) {
+        if (el.isConnected) el.classList.remove(BALL_HIDDEN_CLS);
+      }
+      ballEls.clear();
+      return;
+    }
     const list = scanBalls();
     for (const ball of list) ballEls.set(ball.key, ball.el);
     for (const ball of list) ball.el.classList.toggle(BALL_HIDDEN_CLS, hidden.has(ball.key));

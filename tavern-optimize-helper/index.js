@@ -19,7 +19,7 @@ function reportError(error) {
   }
 }
 
-const SETTINGS_SELECTORS = ['#extensions_settings', '#extensions_settings2', '#extensions_settings_content'];
+const SETTINGS_SELECTORS = ['#weuor-helper', '#extensions_settings', '#extensions_settings2', '#extensions_settings_content'];
 
 function findSettingsContainer() {
   for (const selector of SETTINGS_SELECTORS) {
@@ -89,7 +89,7 @@ async function mountSettingsPanel() {
 
   // 设置面板不是首屏必需内容：等启动任务做完、主线程空闲时再加载并挂载，
   // 避免在酒馆启动时解析面板 HTML、创建节点和绑定一堆监听器。
-  await waitForIdle();
+  if (container.id !== 'weuor-helper') await waitForIdle();
   if (document.getElementById('tlk-settings')) return;
 
   const liveContainer = container.isConnected ? container : findSettingsContainer();
@@ -100,14 +100,32 @@ async function mountSettingsPanel() {
 
   const { PANEL_HTML } = await import('./src/panel.js');
   if (document.getElementById('tlk-settings')) return;
-  liveContainer.insertAdjacentHTML('beforeend', PANEL_HTML);
-  const root = document.getElementById('tlk-settings');
+  const template = document.createElement('template');
+  template.innerHTML = PANEL_HTML;
+  const root = template.content.querySelector('#tlk-settings');
   if (!root) return;
+  if (liveContainer.id === 'weuor-helper') {
+    const content = root.querySelector('.inline-drawer-content');
+    root.replaceChildren(...content.childNodes);
+    liveContainer.replaceChildren(root);
+  } else {
+    liveContainer.append(root);
+  }
 
   bindTabs(root);
   bindChatToolsUi(root);
   bindFontUi(root);
   bindBeautifyUi(root);
+}
+
+let settingsLoading;
+export function showSettings() {
+  return settingsLoading ??= mountSettingsPanel().catch(error => {
+    settingsLoading = null;
+    const slot = document.getElementById('weuor-helper');
+    if (slot) slot.textContent = '优化助手设置加载失败，请收起后重试。';
+    reportError(error);
+  });
 }
 
 async function boot() {
@@ -121,8 +139,8 @@ async function boot() {
   initFonts();
   initBeautify();
 
-  // 面板挂载放到空闲时间，不阻塞其他模块在启动阶段生效。
-  void mountSettingsPanel().catch(reportError);
+  // 工具箱由设置按钮触发，独立运行时保留原有入口。
+  if (!globalThis.__weuorToolboxStarted) void showSettings();
 }
 
 function scheduleBoot() {

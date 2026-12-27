@@ -22,6 +22,22 @@ function boot() {
   }
 }
 
+let styles;
+function loadStyles() {
+  return styles ??= new Promise((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = new URL('./style.css', import.meta.url).href;
+    link.onload = () => resolve();
+    link.onerror = () => {
+      link.remove();
+      styles = null;
+      reject(new Error('变量速改样式加载失败'));
+    };
+    document.head.append(link);
+  });
+}
+
 function init() {
   let unseen = 0;
   const monitor = new VariableMonitor({
@@ -40,7 +56,7 @@ function init() {
 
   async function open() {
     try {
-      loading ??= import('./ui.js').then(({ VariablePanel }) => {
+      loading ??= Promise.all([import('./ui.js'), loadStyles()]).then(([{ VariablePanel }]) => {
         const panel = new VariablePanel(monitor, unseen);
         panel.mount();
         api.panel = panel;
@@ -80,40 +96,22 @@ function injectMenu(panel) {
     return item;
   };
 
-  const ensure = () => {
-    const menu = document.getElementById('extensionsMenu');
-    if (!menu) return false;
-    if (!item) createItem();
-    if (!menu.contains(item)) menu.appendChild(item);
-    return true;
-  };
-
-  if (!ensure()) {
-    const observer = new MutationObserver(() => {
-      if (ensure()) observer.disconnect();
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    setTimeout(() => observer.disconnect(), 30000);
-  }
-
-  // 有些版本会在切换设置时重建扩展菜单，重建后把入口补回去。
-  const attachMenuWatcher = () => {
-    const menu = document.getElementById('extensionsMenu');
+  // 菜单存在时只监听菜单和祖先的直接子节点，重建后重新绑定。
+  let menu;
+  const observer = new MutationObserver(syncMenu);
+  function syncMenu() {
+    if (menu?.isConnected && menu.contains(item)) return;
+    observer.disconnect();
+    menu = document.getElementById('extensionsMenu');
     if (!menu) {
-      setTimeout(attachMenuWatcher, 1000);
+      observer.observe(document.body, { childList: true, subtree: true });
       return;
     }
-    if (menu.dataset.vqeWatched === '1') return;
-    menu.dataset.vqeWatched = '1';
-    new MutationObserver(() => {
-      if (!item) createItem();
-      if (!menu.contains(item)) menu.appendChild(item);
-    }).observe(menu, { childList: true });
-  };
-  attachMenuWatcher();
-
-  // 极少数情况下酒馆会整个替换扩展菜单节点，低频补一次入口。
-  setInterval(() => {
-    if (!document.getElementById('vqe-menu-item')) ensure();
-  }, 5000);
+    item ??= createItem();
+    if (!menu.contains(item)) menu.appendChild(item);
+    for (let node = menu; node; node = node.parentElement) {
+      observer.observe(node, { childList: true });
+    }
+  }
+  syncMenu();
 }

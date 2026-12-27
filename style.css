@@ -1,0 +1,16 @@
+#weuor-toolbox .weuor-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 6px 10px;
+    margin: 8px 0;
+}
+#weuor-toolbox .weuor-controls > * { margin: 0; }
+#weuor-toolbox .weuor-controls button {
+    width: 100%;
+    min-width: 5em;
+    justify-content: center;
+}
+#weuor-toolbox .weuor-controls button:disabled { opacity: .6; cursor: default; }
+#weuor-toolbox small { display: block; opacity: .8; margin-bottom: 8px; }
+#weuor-helper[hidden] { display: none; }
