@@ -11431,6 +11431,8 @@ function startZaowuRuntime() {
 
   let timer = null;
   let scanDebounce = null;
+  let scanDue = 0;
+  let retryDelay = 250;
   let charKey = null;
   let active = true;
   let validated = false;
@@ -11439,7 +11441,7 @@ function startZaowuRuntime() {
   const pendingObservers = new Map();
   const boundIframes = new Map();
   const badDocs = new WeakSet();
-  const badFrames = new WeakSet();
+  const waitingSince = new WeakMap();
   const badCharKeys = new Set();
 
   const notice = (msg, type) => {
@@ -11478,13 +11480,55 @@ function startZaowuRuntime() {
     enhancers.forEach(inst => inst.refresh());
   });
 
-  const scheduleScan = (delay) => {
-    if (!active || scanDebounce) return;
+  // 快速事件可以提前已有的慢扫描，同一批变化只安排一次。
+  const scheduleScan = (delay = 120) => {
+    if (!active) return;
+    const due = performance.now() + delay;
+    if (scanDebounce !== null && scanDue <= due) return;
+    clearTimeout(scanDebounce);
+    scanDue = due;
     scanDebounce = setTimeout(() => {
       scanDebounce = null;
       if (active) scanIframes();
-    }, delay != null ? delay : 180);
+    }, delay);
   };
+
+  function stopWatching(doc) {
+    const rec = pendingObservers.get(doc);
+    if (!rec) return;
+    rec.obs.disconnect();
+    clearTimeout(rec.timer);
+    pendingObservers.delete(doc);
+  }
+
+  function isCurrent(doc) {
+    const frame = doc.defaultView?.frameElement;
+    return frame?.isConnected && frame.contentDocument === doc;
+  }
+
+  function mountOpening(doc) {
+    const app = doc.querySelector('#app');
+    if (!app || !doc.querySelector('.header-controls')) return false;
+    // Vue 可能先提交 DOM，再注册 Pinia。短暂等待，避免把加载中的文档判为不兼容。
+    const stores = app.__vue_app__?.config?.globalProperties?.$pinia?._s;
+    if (!stores?.get?.('character') || !stores.get('customContent')) {
+      if (!waitingSince.has(doc)) waitingSince.set(doc, performance.now());
+      if (performance.now() - waitingSince.get(doc) < 1500) {
+        scheduleScan(80);
+        return true;
+      }
+    }
+    stopWatching(doc);
+    const old = mvuEnhancers.get(doc);
+    if (old) { old.destroy(); mvuEnhancers.delete(doc); }
+    try {
+      enhancers.set(doc, new FatedOpeningEnhancer(doc, storageAdapter, notice));
+    } catch (e) {
+      badDocs.add(doc);
+      notice(String(e instanceof Error ? e.message : e), 'error');
+    }
+    return true;
+  }
 
   const scanIframes = () => {
     if (!active) return;
@@ -11493,11 +11537,34 @@ function startZaowuRuntime() {
       clearTimeout(scanDebounce);
       scanDebounce = null;
     }
+    for (const [doc, inst] of enhancers) {
+      if (!isCurrent(doc)) {
+        inst.destroy();
+        enhancers.delete(doc);
+      }
+    }
+    for (const [doc, inst] of mvuEnhancers) {
+      if (!isCurrent(doc)) {
+        inst.destroy();
+        mvuEnhancers.delete(doc);
+      }
+    }
+    for (const doc of pendingObservers.keys()) {
+      if (!isCurrent(doc)) stopWatching(doc);
+    }
+    for (const [frame, onLoad] of boundIframes) {
+      if (!frame.isConnected) {
+        try { frame.removeEventListener('load', onLoad); } catch (e) { /* ignore */ }
+        boundIframes.delete(frame);
+      }
+    }
     const nowKey = typeof getCurrentCharKey === 'function' ? getCurrentCharKey() : '';
     if (!nowKey) {
-      timer = setTimeout(scanIframes, 250);
+      timer = setTimeout(scanIframes, retryDelay);
+      retryDelay = Math.min(4000, retryDelay * 2);
       return;
     }
+    retryDelay = 250;
     if (!charKey) charKey = nowKey;
     if (nowKey !== charKey) {
       // 角色卡切换时重置挂载，重新绑定新角色卡
@@ -11524,51 +11591,35 @@ function startZaowuRuntime() {
     const iframes = hostDoc.querySelectorAll('iframe[id^="TH-message--"]');
     for (const frame of iframes) {
       if (!boundIframes.has(frame)) {
-        const onLoad = () => scheduleScan(50);
+        const onLoad = () => scheduleScan(0);
         frame.addEventListener('load', onLoad);
         boundIframes.set(frame, onLoad);
       }
-      if (badFrames.has(frame)) continue;
       try {
         const doc = frame.contentDocument;
         if (!doc || badDocs.has(doc)) continue;
         if (enhancers.has(doc)) continue;
 
-        if (doc.querySelector('#app') && doc.querySelector('.header-controls')) {
-          const mvuOld = mvuEnhancers.get(doc);
-          if (mvuOld) { mvuOld.destroy(); mvuEnhancers.delete(doc); }
-          const pendingRec = pendingObservers.get(doc);
-          if (pendingRec) {
-            pendingRec.obs.disconnect();
-            if (pendingRec.timer) clearTimeout(pendingRec.timer);
-            pendingObservers.delete(doc);
-          }
-          const inst = new FatedOpeningEnhancer(doc, storageAdapter, notice);
-          enhancers.set(doc, inst);
-          continue;
-        }
+        if (mountOpening(doc)) continue;
 
         if (!mvuEnhancers.has(doc) && isMvuStatusBarDoc(doc, frame)) {
-          const pendingRec = pendingObservers.get(doc);
-          if (pendingRec) {
-            pendingRec.obs.disconnect();
-            if (pendingRec.timer) clearTimeout(pendingRec.timer);
-            pendingObservers.delete(doc);
-          }
+          stopWatching(doc);
           const mvuInst = new MvuStatusBookmarkEnhancer(doc, frame, notice);
           mvuEnhancers.set(doc, mvuInst);
           continue;
         }
 
         if (!mvuEnhancers.has(doc) && !pendingObservers.has(doc)) {
-          const rec = { obs: null, count: 0, timer: null };
+          const rec = { obs: null, timer: null };
           const obs = new hostWin.MutationObserver(() => {
-            rec.count++;
-            if (rec.count > 20) {
-              obs.disconnect();
-              if (rec.timer) clearTimeout(rec.timer);
-              pendingObservers.delete(doc);
-              return;
+            if (!active || pendingObservers.get(doc) !== rec) return;
+            if (!isCurrent(doc)) return stopWatching(doc);
+            // 只检查变动的文档。角色切换仍走完整校验，不能复用上张卡的存储。
+            if (doc.querySelector('.header-controls')) {
+              if (typeof getCurrentCharKey === 'function' && getCurrentCharKey() !== charKey) {
+                return scheduleScan(0);
+              }
+              if (mountOpening(doc)) return;
             }
             scheduleScan(200);
           });
@@ -11581,37 +11632,10 @@ function startZaowuRuntime() {
           pendingObservers.set(doc, rec);
         }
       } catch (e) {
-        badFrames.add(frame);
         try {
           if (frame.contentDocument) badDocs.add(frame.contentDocument);
         } catch (e2) { /* ignore cross-origin */ }
         notice(String(e instanceof Error ? e.message : e), 'error');
-      }
-    }
-
-    for (const [doc, inst] of enhancers) {
-      if (!doc.defaultView || !doc.defaultView.frameElement || !doc.defaultView.frameElement.isConnected) {
-        inst.destroy();
-        enhancers.delete(doc);
-      }
-    }
-    for (const [doc, inst] of mvuEnhancers) {
-      if (!doc.defaultView || !doc.defaultView.frameElement || !doc.defaultView.frameElement.isConnected) {
-        inst.destroy();
-        mvuEnhancers.delete(doc);
-      }
-    }
-    for (const [doc, rec] of pendingObservers) {
-      if (!doc.defaultView || !doc.defaultView.frameElement || !doc.defaultView.frameElement.isConnected) {
-        rec.obs.disconnect();
-        if (rec.timer) clearTimeout(rec.timer);
-        pendingObservers.delete(doc);
-      }
-    }
-    for (const [frame, onLoad] of boundIframes) {
-      if (!frame.isConnected) {
-        try { frame.removeEventListener('load', onLoad); } catch (e) { /* ignore */ }
-        boundIframes.delete(frame);
       }
     }
   };
@@ -11622,7 +11646,7 @@ function startZaowuRuntime() {
       const checkList = nodes => {
         for (const n of nodes) {
           if (!n || n.nodeType !== 1) continue;
-          if (n.tagName === 'IFRAME' || (n.querySelector && n.querySelector('iframe[id^="TH-message--"]'))) return true;
+          if (n.matches?.('iframe[id^="TH-message--"]') || n.querySelector?.('iframe[id^="TH-message--"]')) return true;
         }
         return false;
       };
@@ -11633,7 +11657,7 @@ function startZaowuRuntime() {
 
   const stopEvents = typeof subscribeHostEvents === 'function' ? subscribeHostEvents(() => scheduleScan(120)) : () => {};
   const chatObs = new hostWin.MutationObserver(records => {
-    if (hasIframeChange(records)) scheduleScan(180);
+    if (hasIframeChange(records)) scheduleScan(0);
   });
   chatObs.observe(hostDoc.querySelector('#chat') || hostDoc.body, { childList: true, subtree: true });
 
