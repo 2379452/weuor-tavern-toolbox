@@ -249,6 +249,7 @@ function checkSchema(value, schema, report, path = ['stat_data']) {
   }
   if (expected === 'object' && typeOf(schema.properties) === 'object') {
     for (const [key, child] of Object.entries(schema.properties)) {
+      if (key.includes('_post_process')) continue;
       const next = [...path, key];
       if (Object.prototype.hasOwnProperty.call(value, key)) {
         checkSchema(value[key], child, report, next);

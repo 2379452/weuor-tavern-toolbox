@@ -17,7 +17,7 @@ import {
   getAtPath,
   normalizeSwipesData,
   onTavernEvent,
-  readMessageVariables,
+  clamp,
   safeStringify,
   storageGet,
   storageRemove,
@@ -34,6 +34,35 @@ const MAX_MEMORY_SNAPSHOTS = 16;
 const MAX_PERSISTED_SNAPSHOTS = 3;
 const MAX_KNOWN_KEYS = 40;
 const MONITOR_INDEX_KEY = 'monitor:index';
+
+// 与编辑器分开读取，跳过的分支不复制、不序列化，也不占用变更条数。
+const TECHNICAL_TOP_KEYS = new Set(['initialized_lorebooks', 'post_process_tags', 'addon_archive', 'schema', 'date']);
+
+function isTechnicalKey(key, top) {
+  return key.includes('_post_process') || (top && (key.startsWith('_') || TECHNICAL_TOP_KEYS.has(key)));
+}
+
+function monitorCopy(value, top = true, seen) {
+  if (!isContainer(value)) return value;
+  seen ??= new WeakMap();
+  if (seen.has(value)) return seen.get(value);
+  const result = Array.isArray(value) ? new Array(value.length) : {};
+  seen.set(value, result);
+  for (const key of Object.keys(value)) {
+    if (isTechnicalKey(key, top)) continue;
+    const child = monitorCopy(value[key], false, seen);
+    if (key === '__proto__') {
+      Object.defineProperty(result, key, { value: child, enumerable: true, writable: true, configurable: true });
+    } else result[key] = child;
+  }
+  return result;
+}
+
+export function readMonitoredVariables(messageId, swipeIndex) {
+  const list = normalizeSwipesData(getChatArray()[messageId]);
+  const index = clamp(Number(swipeIndex) || 0, 0, list.length - 1);
+  return monitorCopy(list[index] ?? {});
+}
 
 function chatStorageKey(chatId) {
   return `monitor:chat:${encodeURIComponent(String(chatId || ''))}`;
@@ -94,7 +123,7 @@ function findLatestVariableFloor(chat = getChatArray(), before = chat.length) {
   for (let id = before - 1; id >= 0; id -= 1) {
     if (!isMessageFloor(chat[id])) continue;
     const info = getSwipeInfo(id);
-    const data = readMessageVariables(id, info.current);
+    const data = readMonitoredVariables(id, info.current);
     if (hasVariablesData(data)) {
       return {
         messageId: id,
@@ -116,6 +145,7 @@ function sanitizePersistedEntries(rawEntries, chatId) {
     if (!Array.isArray(item.path) || typeof item.kind !== 'string') continue;
     if (!Number.isInteger(item.messageId) || item.messageId < 0) continue;
 
+    if (item.path.some((key, i) => isTechnicalKey(String(key), i === 0))) continue;
     const entry = {
       id: Number.isFinite(Number(item.id)) ? Number(item.id) : entries.length + 1,
       at: Number.isFinite(Number(item.at)) ? Number(item.at) : Date.now(),
@@ -129,8 +159,8 @@ function sanitizePersistedEntries(rawEntries, chatId) {
       path: item.path.slice(),
       kind: item.kind,
     };
-    if (item.kind !== 'added') entry.oldValue = item.oldValue;
-    if (item.kind !== 'removed') entry.newValue = item.newValue;
+    if (item.kind !== 'added') entry.oldValue = monitorCopy(item.oldValue, item.path.length === 0);
+    if (item.kind !== 'removed') entry.newValue = monitorCopy(item.newValue, item.path.length === 0);
     if (typeof item.delta === 'number') entry.delta = item.delta;
     entries.push(entry);
   }
@@ -178,7 +208,7 @@ function bindMvuDiagnostics(monitor) {
     const run = runs.get(variables) ?? begin(variables);
     if (!run || run.ended || !isRealChatId(run.chatId)) return;
     run.ended = true;
-    run.previous = previous?.stat_data;
+    run.previous = monitorCopy(previous?.stat_data, false);
     run.schema = previous?.schema;
     // Some flows (including parseMessage trials) never give a floor. Only
     // accept the last swipe if the exact updated object was actually stored.
@@ -230,7 +260,7 @@ function bindMvuDiagnostics(monitor) {
 function makeRecheck(record, run, detectVariableIssues) {
   const { messageId: id, swipeIndex: swipe } = record;
   return stat => {
-    const data = { stat_data: stat };
+    const data = { stat_data: monitorCopy(stat, false) };
     const changes = isContainer(run.previous)
       ? diffVariables({ stat_data: run.previous }, data)
       : [];
@@ -252,7 +282,7 @@ function makeRecheck(record, run, detectVariableIssues) {
       const command = run.commands?.get(parts.join('.'));
       if (command) issue.mvuCommand = command;
     }
-    record.text = safeStringify(stat);
+    record.text = safeStringify(data.stat_data);
     record.issues = issues;
   };
 }
@@ -419,10 +449,10 @@ export class VariableMonitor {
     const snapshots = {};
     if (saved.snapshots && typeof saved.snapshots === 'object' && !Array.isArray(saved.snapshots)) {
       for (const [key, value] of Object.entries(saved.snapshots)) {
-        if (parseMessageKey(key) && isContainer(value)) snapshots[key] = value;
+        if (parseMessageKey(key) && isContainer(value)) snapshots[key] = monitorCopy(value);
       }
     }
-    return { entries, seq, latestKey, knownKeys, snapshots };
+    return { entries, seq, latestKey, knownKeys, snapshots, migrate: saved.monitorVersion !== 2 };
   }
 
   persistState() {
@@ -453,6 +483,7 @@ export class VariableMonitor {
           storageKey,
           JSON.stringify({
             chatId: this.chatId,
+            monitorVersion: 2,
             seq: this.seq,
             latestKey: this.latestKey,
             knownKeys: this.knownKeys,
@@ -495,7 +526,7 @@ export class VariableMonitor {
     const saved = this.loadStateForChat(this.chatId);
     const loadedEntries = saved.entries;
     this.entries = trimRecentFloorEntries(loadedEntries);
-    const entriesTrimmed = this.entries.length !== loadedEntries.length;
+    const entriesTrimmed = saved.migrate || this.entries.length !== loadedEntries.length;
     this.seq = saved.seq;
     this.knownKeys = saved.knownKeys;
     this.snapshots.clear();
@@ -555,7 +586,7 @@ export class VariableMonitor {
         const { messageId, swipeIndex } = this.activeMessage;
         const key = messageKey(messageId, swipeIndex);
         this.activeKey = key;
-        const snapshot = readMessageVariables(messageId, swipeIndex);
+        const snapshot = readMonitoredVariables(messageId, swipeIndex);
         const text = safeStringify(snapshot);
         this.setSnapshot(key, snapshot, text);
         this.activeText = text;
@@ -580,7 +611,7 @@ export class VariableMonitor {
     this.activeKey = key;
     if (!this.snapshots.has(key)) {
       try {
-        const snapshot = readMessageVariables(id, swipe);
+        const snapshot = readMonitoredVariables(id, swipe);
         const text = safeStringify(snapshot);
         this.setSnapshot(key, snapshot, text);
         this.activeText = text;
@@ -731,7 +762,7 @@ export class VariableMonitor {
       this.snapshots.has(this.latestKey) &&
       isMessageFloor(chat[prevParsed.messageId])
     ) {
-      const current = readMessageVariables(prevParsed.messageId, prevParsed.swipeIndex);
+      const current = readMonitoredVariables(prevParsed.messageId, prevParsed.swipeIndex);
       if (!hasVariablesData(current)) {
         const before = this.snapshots.get(this.latestKey);
         const currentText = safeStringify(current);
@@ -757,7 +788,7 @@ export class VariableMonitor {
   pollActive(nextEntries) {
     if (!this.activeMessage || this.activeKey === this.latestKey) return;
     const { messageId, swipeIndex } = this.activeMessage;
-    const data = readMessageVariables(messageId, swipeIndex);
+    const data = readMonitoredVariables(messageId, swipeIndex);
     const before = this.snapshots.get(this.activeKey);
     const dataText = safeStringify(data);
     if (!before) {

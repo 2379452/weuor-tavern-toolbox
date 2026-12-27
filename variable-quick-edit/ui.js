@@ -17,6 +17,8 @@ import {
   getCharacterInfo,
   getCharacterKey,
   getChatId,
+  getMessage,
+  normalizeSwipesData,
   getRootCount,
   getSwipeInfo,
   hasOpenChat,
@@ -46,19 +48,10 @@ import {
   writeChatVariables,
   writeMessageVariables,
 } from './core.js';
-import { VariableMonitor } from './monitor.js';
+import { VariableMonitor, readMonitoredVariables } from './monitor.js';
 import { detectVariableIssues } from './repair.js';
 
 const MAX_ROWS = 600;
-
-const TECHNICAL_TOP_KEYS = new Set([
-  'initialized_lorebooks',
-  'post_process_tags',
-  '_post_process_worldbook_write_snapshots',
-  'addon_archive',
-  'schema',
-  'date',
-]);
 
 const ICONS = {
   sliders:
@@ -230,7 +223,6 @@ export class VariablePanel {
     this.monitor = monitor;
     this.monitorUnseen = unseen;
     this.monitorQuery = '';
-    this.monitorShowTechnical = false;
     this.monitorQueryTimer = null;
     this.monitorOpenSections = new Set(['message']);
     this.ignoredRepairs = new Set();
@@ -1027,7 +1019,6 @@ export class VariablePanel {
     }
     this.monitorUnseen = 0;
     this.monitorQuery = '';
-    this.monitorShowTechnical = false;
     if (this.monitorQueryTimer) {
       clearTimeout(this.monitorQueryTimer);
       this.monitorQueryTimer = null;
@@ -1800,11 +1791,6 @@ export class VariablePanel {
     this.tree.append(wrap);
   }
 
-  isTechnicalEntry(entry) {
-    const top = String(entry.path[0] ?? '');
-    return top.startsWith('_') || TECHNICAL_TOP_KEYS.has(top) || pathToText(entry.path).includes('_post_process');
-  }
-
   collectRepairContexts() {
     if (!hasOpenChat()) return [];
     const contexts = [];
@@ -1879,7 +1865,7 @@ export class VariablePanel {
       const skipStatData = Boolean(record && record.swipeIndex === context.swipeIndex);
       // A just-written floor can be newer than the monitor snapshot.
       if (skipStatData && safeStringify(context.data.stat_data) !== record.text) {
-        context.data = readMessageVariables(context.messageId, context.swipeIndex);
+        context.data = readMonitoredVariables(context.messageId, context.swipeIndex);
       }
       const entries = this.monitor.entries.filter(entry => {
         if (entry.scope !== context.scope) return false;
@@ -1904,6 +1890,7 @@ export class VariablePanel {
           chatId: context.chatId,
           characterKey: context.characterKey,
           label: context.label,
+          schema: skipStatData ? undefined : normalizeSwipesData(getMessage(context.messageId))[context.swipeIndex]?.schema,
           skipStatData,
           entries,
         });
@@ -2392,15 +2379,6 @@ export class VariablePanel {
     });
     filter.addEventListener('compositionend', applyFilter);
 
-    const technicalLabel = el('label', { className: 'vqe-check' });
-    const technicalInput = el('input', { type: 'checkbox' });
-    technicalInput.checked = this.monitorShowTechnical;
-    technicalInput.addEventListener('change', () => {
-      this.monitorShowTechnical = technicalInput.checked;
-      this.renderMonitor();
-    });
-    technicalLabel.append(technicalInput, el('span', { text: '技术项' }));
-
     const allEntries = [...this.monitor.entries].reverse().filter(entry => entry.scope === 'message');
     const clearButton = makeButton('清空', {
       action: 'monitor-clear',
@@ -2408,13 +2386,12 @@ export class VariablePanel {
       className: 'vqe-btn small',
     });
     clearButton.disabled = allEntries.length === 0;
-    const tools = el('div', { className: 'vqe-monitor-tools' }, [filter, technicalLabel, clearButton]);
+    const tools = el('div', { className: 'vqe-monitor-tools' }, [filter, clearButton]);
 
     const list = el('div', { className: 'vqe-monitor-sections' });
     const query = this.monitorQuery.toLowerCase();
     const entries = allEntries.filter(entry => {
       if (this.isPathHidden(entry.path, 'message')) return false;
-      if (!this.monitorShowTechnical && this.isTechnicalEntry(entry)) return false;
       if (!query) return true;
       const text = `${pathToText(entry.path)} ${monitorPreviewOf(entry.newValue)}`.toLowerCase();
       return text.includes(query);
@@ -2436,7 +2413,7 @@ export class VariablePanel {
         el('div', { className: 'vqe-monitor-empty' }, [
           el('div', { className: 'vqe-monitor-empty-icon' }, [iconNode('search', 26)]),
           el('strong', { text: '没有符合筛选的变化' }),
-          el('span', { text: '可能被关键词、技术项或楼层变量的「过滤」隐藏了；取消过滤后会重新显示。' }),
+          el('span', { text: '可能被关键词或楼层变量的「过滤」隐藏了；取消过滤后会重新显示。' }),
           makeButton('清空筛选', {
             action: 'monitor-clear-filter',
             icon: 'close',
@@ -3988,7 +3965,7 @@ export class VariablePanel {
         el('li', { text: '变量监控：只显示当前楼层的楼层变化和角色变化，不显示时间戳；修改结果最多显示 3 行。' }),
         el('li', { text: '待修复变量：提示键名带点、空白键名、重复层级、status_current_variables 前缀、数字变字符串，可手动修复。' }),
         el('li', { text: '被「过滤」隐藏的变量，不会出现在变量监控里。' }),
-        el('li', { text: '监控里的「技术项」默认隐藏，打开后可以看到 schema、缓存等变化。' }),
+        el('li', { text: '监控跳过顶层 schema、date、缓存和后处理字段，不影响原始楼层变量。' }),
         el('li', { text: '读写走酒馆助手的变量接口，与它的变量管理器保持同一份数据。' }),
       ]),
       el('p', { className: 'vqe-help-foot', text: `变量速改 v${VERSION} · 需要酒馆助手（JS-Slash-Runner）以获得完整功能` }),
@@ -4145,7 +4122,6 @@ export class VariablePanel {
       }
       case 'monitor-clear-filter':
         this.monitorQuery = '';
-        this.monitorShowTechnical = false;
         this.renderMonitor();
         return;
       case 'monitor-clear':
