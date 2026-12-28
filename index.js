@@ -2,6 +2,8 @@ const modules = [
     ['tavern-optimize-helper', '优化助手', '设置'],
     ['variable-quick-edit', '变量速改', '编辑', () => window.__VQE__.panel.open()],
     ['button-layout', '按钮排版台', '排版', () => window.ButtonLayout.open()],
+    ['floating-dock', '悬浮收纳盒', '展开', () => window.FloatingDock.expand()],
+    ['preset-stitcher', '预设缝合台', '缝合', () => window.__PST_STITCHER_V1__.open()],
     ['destiny-opening', '命定开局生成器', '开局', () => window.DestinyOpening.open()],
 ];
 
@@ -40,7 +42,7 @@ function start() {
         </div>
         <div class="inline-drawer-content">
             <div class="weuor-controls"></div>
-            <small>开关刷新后生效，请勿同时启用对应独立插件。</small>
+            <small>开关刷新后生效，请勿同时启用对应独立插件或脚本。</small>
             <div id="weuor-helper" hidden></div>
         </div>`;
     const content = panel.querySelector('.weuor-controls');
@@ -94,7 +96,7 @@ function start() {
         if (!input.checked) continue;
 
         const load = () => {
-            if (id !== 'variable-quick-edit' && id !== 'destiny-opening') {
+            if (id === 'button-layout' || id === 'tavern-optimize-helper') {
                 const css = document.createElement('link');
                 css.rel = 'stylesheet';
                 css.href = new URL('./' + id + '/style.css', import.meta.url).href;
@@ -110,8 +112,11 @@ function start() {
                 console.error('[酒馆工具箱]', name, error);
             });
         };
-        if (id !== 'destiny-opening') load();
-        else scheduleOpening(load);
+        if (id === 'destiny-opening') scheduleOpening(load);
+        else if (id === 'floating-dock' || id === 'preset-stitcher') {
+            if (window.requestIdleCallback) window.requestIdleCallback(load, { timeout: 2000 });
+            else setTimeout(load, 300);
+        } else load();
     }
     const mount = () => {
         const container = document.querySelector('#extensions_settings2, #extensions_settings, #extensions_settings_content');
