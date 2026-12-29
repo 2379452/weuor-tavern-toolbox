@@ -546,15 +546,17 @@
     }
   }
 
-  function applyAll() {
+  function applyAll(areas = null) {
     if (!cfg) return;
     applyQrHoverShow();
     if (!cfg.enabled || applying) return;
     const started = performance.now();
     applying = true;
     try {
-      for (const target of Object.values(TARGETS)) applyTarget(target);
-      applyBalls();
+      for (const target of Object.values(TARGETS)) {
+        if (!areas || areas.has(target.id)) applyTarget(target);
+      }
+      if (!areas) applyBalls();
     } catch (err) {
       warn('排版失败：', err);
     } finally {
@@ -563,13 +565,18 @@
     }
   }
 
-  function schedule() {
+  const dirtyAreas = new Set();
+  function schedule(area) {
+    dirtyAreas.add(area);
     if (scheduled) return;
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
-      applyAll();
-      if (panel && !panel.hidden) renderPanel();
+      const areas = new Set(dirtyAreas);
+      dirtyAreas.clear();
+      if (areas.has('menu')) ensureMenuEntry();
+      applyAll(areas.has('all') ? null : areas);
+      if (panel && !panel.hidden && (areas.has('all') || areas.has(activeTab))) renderPanel();
     });
   }
 
@@ -1207,33 +1214,25 @@
   /* ============================== 观察器 ============================== */
 
   function watch() {
-    const roots = () =>
-      [document.querySelector('#qr--bar'), document.querySelector('#extensionsMenu')].filter(Boolean);
-
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        if (record.type !== 'childList') continue;
-        // 自己插/删的零高断行占位不算页面变化，否则会触发自我重排
-        const changed = [...record.addedNodes, ...record.removedNodes];
-        if (changed.length && changed.every((n) => n.nodeType === 1 && n.classList.contains('bl-break'))) continue;
-        if (roots().some((root) => root.contains(record.target))) {
-          schedule();
-          return;
+    const onChanges = records => {
+      for (const { target, addedNodes, removedNodes } of records) {
+        if (target.closest('#chat, #fd-root, #bl-panel')) continue;
+        const root = target.closest('#qr--bar, #extensionsMenu');
+        if (root) {
+          if ([...addedNodes, ...removedNodes].some(n => n.nodeType === 1 && !n.classList.contains('bl-break'))) {
+            schedule(root.id === 'qr--bar' ? 'qr' : 'menu');
+          }
+          continue;
         }
-        for (const node of record.addedNodes) {
-          if (node.nodeType !== 1) continue;
-          if (node.id === 'qr--bar' || node.id === 'extensionsMenu') {
-            schedule();
-            return;
-          }
-          if (node.querySelector?.('#qr--bar, #extensionsMenu')) {
-            schedule();
-            return;
-          }
+        for (const node of addedNodes) {
+          if (node.nodeType !== 1 || node.id === 'chat') continue;
+          if (node.id === 'qr--bar' || node.querySelector('#qr--bar')) schedule('qr');
+          if (node.id === 'extensionsMenu' || node.querySelector('#extensionsMenu')) schedule('menu');
         }
       }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
+    };
+    if (window.__weuorWatchButtons) window.__weuorWatchButtons(onChanges);
+    else new MutationObserver(onChanges).observe(document.body, { childList: true, subtree: true });
 
     setInterval(() => {
       if (document.hidden) return;
@@ -1243,7 +1242,7 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         ensureMenuEntry();
-        schedule();
+        schedule('all');
       }
     });
   }

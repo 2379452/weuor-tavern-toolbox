@@ -29,9 +29,40 @@ function scheduleOpening(load) {
     else setTimeout(run, 200);
 }
 
+// Only long-lived button observers share this stream. Chat-specific listeners
+// (e.g. the opening iframe detector) must still see message updates.
+function createButtonObserver() {
+    const listeners = new Set();
+    const observer = new MutationObserver(records => {
+        const changes = records.filter(({ target, addedNodes, removedNodes }) => {
+            if (target.closest('#chat, #fd-root, #bl-panel, #weuor-toolbox')) return false;
+            for (const nodes of [addedNodes, removedNodes]) {
+                for (const node of nodes) {
+                    if (node.nodeType === 1 && !node.matches('.bl-break, #fd-root, #bl-panel, #chat')) return true;
+                }
+            }
+            return false;
+        });
+        if (!changes.length) return;
+        for (const listener of listeners) {
+            try { listener(changes); }
+            catch (error) { console.error('[酒馆工具箱] 按钮监听失败', error); }
+        }
+    });
+    return listener => {
+        if (!listeners.size) observer.observe(document.body, { childList: true, subtree: true });
+        listeners.add(listener);
+        return () => {
+            listeners.delete(listener);
+            if (!listeners.size) observer.disconnect();
+        };
+    };
+}
+
 function start() {
     if (window.__weuorToolboxStarted) return;
     window.__weuorToolboxStarted = true;
+    window.__weuorWatchButtons = createButtonObserver();
     const panel = document.createElement('div');
     panel.id = 'weuor-toolbox';
     panel.className = 'inline-drawer';
@@ -123,6 +154,7 @@ function start() {
                 css.href = new URL('./' + id + '/style.css', import.meta.url).href;
                 document.head.append(css);
             }
+            if (id === 'floating-dock') window.__weuorDockArt = new URL('./floating-dock/dragon.webp', import.meta.url).href;
             const startTime = performance.now();
             const path = id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
             import(path).then(module => {

@@ -5,17 +5,65 @@ if (!window.FloatingDock) {
         var style = document.createElement('style');
         style.id = 'fd-style';
         style.textContent = `/* 悬浮收纳盒 · style.css\n * 一个可贴边隐藏的球 + 从球下方「向下延伸」的竖向小抽屉（再往下是它自己的设置页）\n * 自带配色，不依赖主题变量（某些手机主题下 --SmartThemeBlurTintColor 是透明的）\n */\n\n/* ---------- 被收纳的对象 ---------- */\n.fd-adopted {\n    visibility: hidden !important;\n    pointer-events: none !important;\n}\n\n/* ---------- 根 ---------- */\n#fd-ball .fd-ball-badge, #fd-ball .fd-ball-dot { display: none !important; } #fd-ball .fd-ball-badge, #fd-ball .fd-ball-dot { display: none !important; }
-#fd-root {\n    --fd-size: 46px;\n    --fd-opacity: 1;\n    --fd-panel: rgba(18, 20, 30, 0.96);\n    --fd-panel-2: rgba(255, 255, 255, 0.08);\n    --fd-text: #edeff7;\n    --fd-muted: rgba(237, 239, 247, 0.55);\n    --fd-line: rgba(255, 255, 255, 0.14);\n    --fd-accent: #7aa2ff;\n    --fd-accent-ink: #0a1020;\n    --fd-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);\n    position: fixed;\n    left: 0;\n    top: 0;\n    width: var(--fd-size);\n    height: var(--fd-size);\n    z-index: 12000;\n    font-family: inherit;\n    color: var(--fd-text);\n    -webkit-tap-highlight-color: transparent;\n}\n\n#fd-root[data-picking=\"1\"] .fd-ball {\n    box-shadow: 0 0 0 2px var(--fd-accent), var(--fd-shadow);\n}\n\n/* ---------- 球 ---------- */\n#fd-ball.fd-ball {\n    position: relative;\n    width: var(--fd-size);\n    height: var(--fd-size);\n    padding: 0;\n    margin: 0;\n    border-radius: 50%;\n    border: 1px solid var(--fd-line);\n    background:\n        radial-gradient(120% 120% at 30% 20%, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 55%),\n        linear-gradient(160deg, rgba(58, 68, 96, 0.98), rgba(26, 30, 44, 0.98));\n    backdrop-filter: blur(10px) saturate(1.1);\n    -webkit-backdrop-filter: blur(10px) saturate(1.1);\n    box-shadow: var(--fd-shadow);\n    color: var(--fd-text);\n    display: grid;\n    place-items: center;\n    cursor: grab;\n    touch-action: none;\n    user-select: none;\n    -webkit-user-select: none;\n    -webkit-touch-callout: none;\n    opacity: var(--fd-opacity);\n    transition: transform 200ms ease, box-shadow 140ms ease, border-color 140ms ease, opacity 160ms ease;\n    overflow: visible;\n}\n\n#fd-ball.fd-ball:hover {\n    border-color: var(--fd-accent);\n}\n\n#fd-root.is-dragging #fd-ball.fd-ball {\n    transition: none;\n    cursor: grabbing;\n    transform: scale(0.96);\n}\n\n#fd-ball .fd-ball-icon {\n    font-size: calc(var(--fd-size) * 0.46);\n    line-height: 1;\n    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));\n    pointer-events: none;\n}\n\n#fd-ball .fd-ball-badge,
-#fd-ball .fd-ball-dot {
-    display: none !important;
+#fd-root {\n    --fd-size: 46px;\n    --fd-opacity: 1;\n    --fd-panel: rgba(18, 20, 30, 0.96);\n    --fd-panel-2: rgba(255, 255, 255, 0.08);\n    --fd-text: #edeff7;\n    --fd-muted: rgba(237, 239, 247, 0.55);\n    --fd-line: rgba(255, 255, 255, 0.14);\n    --fd-accent: #7aa2ff;\n    --fd-accent-ink: #0a1020;\n    --fd-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);\n    position: fixed;\n    left: 0;\n    top: 0;\n    width: var(--fd-size);\n    height: var(--fd-size);\n    z-index: 12000;\n    font-family: inherit;\n    color: var(--fd-text);\n    -webkit-tap-highlight-color: transparent;\n}\n\n#fd-root[data-picking=\"1\"] .fd-ball {\n    box-shadow: 0 0 0 2px var(--fd-accent), var(--fd-shadow);\n}\n\n/* 小龙娘贴边探头。只移动图像，触控区域保持不变。 */
+#fd-ball.fd-ball {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--fd-size);
+    height: var(--fd-size);
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    opacity: var(--fd-opacity);
+    font-size: calc(var(--fd-size) * .7);
+}
+#fd-ball:focus-visible { outline: 2px solid #c6a7ff; outline-offset: -2px; }
+#fd-root.is-dragging #fd-ball { cursor: grabbing; }
+#fd-ball .fd-peek {
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+#fd-root[data-side="left"] .fd-peek { transform: scaleX(-1); }
+#fd-ball .fd-dragon {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 1px 1px #27153788);
+    transition: transform 260ms ease-out;
+}
+#fd-root.is-tucked #fd-ball .fd-dragon {
+    transform: translateX(13%);
+    animation: fd-peek 8s ease-in-out infinite;
+}
+@keyframes fd-peek {
+    0%, 65%, 100% { transform: translateX(13%); }
+    74%, 89% { transform: translateX(0); }
+}
+#fd-root.is-tucked #fd-ball:is(:focus-visible,:active) .fd-dragon {
+    animation: none;
+    transform: translateX(0);
+}
+@media (hover:hover) {
+    #fd-root.is-tucked #fd-ball:hover .fd-dragon { animation: none; transform: translateX(0); }
+}
+@media (prefers-reduced-motion:reduce) {
+    #fd-root #fd-ball .fd-dragon { animation: none !important; transition: none; }
 }
 
-@keyframes fd-pulse {\n    0% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0.65); }\n    70% { box-shadow: 0 0 0 9px rgba(255, 182, 72, 0); }\n    100% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0); }\n}\n\n/* ---------- 贴边隐藏 ---------- */\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"right\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.18));\n}\n\n#fd-root.is-tucked[data-side=\"left\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.18));\n}\n\n/* 贴边时露出的那道「握把」 */\n#fd-root.is-tucked #fd-ball::after {\n    content: \"\";\n    position: absolute;\n    top: 50%;\n    width: 3px;\n    height: 16px;\n    border-radius: 2px;\n    background: rgba(255, 255, 255, 0.55);\n    transform: translateY(-50%);\n}\n\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball::after { left: 7px; }\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball::after { right: 7px; }\n\n/* 贴边时只留一个「小把手」：图标和角标直接不显示，形状变成半圆 */\n#fd-root.is-tucked #fd-ball .fd-ball-icon,\n#fd-root.is-tucked #fd-ball .fd-ball-badge,\n#fd-ball .fd-ball-dot {\n    display: none !important;\n}\n\n@keyframes fd-pulse {\n    0% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0.65); }\n    70% { box-shadow: 0 0 0 9px rgba(255, 182, 72, 0); }\n    100% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0); }\n}\n\n/* ---------- 贴边隐藏 ---------- */\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"right\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.18));\n}\n\n#fd-root.is-tucked[data-side=\"left\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.18));\n}\n\n/* 贴边时露出的那道「握把」 */\n#fd-root.is-tucked #fd-ball::after {\n    content: \"\";\n    position: absolute;\n    top: 50%;\n    width: 3px;\n    height: 16px;\n    border-radius: 2px;\n    background: rgba(255, 255, 255, 0.55);\n    transform: translateY(-50%);\n}\n\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball::after { left: 7px; }\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball::after { right: 7px; }\n\n/* 贴边时只留一个「小把手」：图标和角标直接不显示，形状变成半圆 */\n#fd-root.is-tucked #fd-ball .fd-ball-icon,\n#fd-root.is-tucked #fd-ball .fd-ball-badge,\n#fd-ball .fd-ball-dot {\n    display: none !important;\n}\n\n@keyframes fd-pulse {\n    0% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0.65); }\n    70% { box-shadow: 0 0 0 9px rgba(255, 182, 72, 0); }\n    100% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0); }\n}\n\n/* ---------- 贴边隐藏 ---------- */\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"right\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.18));\n}\n\n#fd-root.is-tucked[data-side=\"left\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.18));\n}\n\n/* 贴边时露出的那道「握把」 */\n#fd-root.is-tucked #fd-ball::after {\n    content: \"\";\n    position: absolute;\n    top: 50%;\n    width: 3px;\n    height: 16px;\n    border-radius: 2px;\n    background: rgba(255, 255, 255, 0.55);\n    transform: translateY(-50%);\n}\n\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball::after { left: 7px; }\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball::after { right: 7px; }\n\n/* 贴边时只留一个「小把手」：图标和角标直接不显示，形状变成半圆 */\n#fd-root.is-tucked #fd-ball .fd-ball-icon,\n#fd-root.is-tucked #fd-ball .fd-ball-badge,\n#fd-ball .fd-ball-dot {\n    display: none !important;\n}\n\n@keyframes fd-pulse {\n    0% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0.65); }\n    70% { box-shadow: 0 0 0 9px rgba(255, 182, 72, 0); }\n    100% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0); }\n}\n\n/* ---------- 贴边隐藏 ---------- */\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"right\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.18));\n}\n\n#fd-root.is-tucked[data-side=\"left\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.18));\n}\n\n/* 贴边时露出的那道「握把」 */\n#fd-root.is-tucked #fd-ball::after {\n    content: \"\";\n    position: absolute;\n    top: 50%;\n    width: 3px;\n    height: 16px;\n    border-radius: 2px;\n    background: rgba(255, 255, 255, 0.55);\n    transform: translateY(-50%);\n}\n\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball::after { left: 7px; }\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball::after { right: 7px; }\n\n/* 贴边时只留一个「小把手」：图标和角标直接不显示，形状变成半圆 */\n#fd-root.is-tucked #fd-ball .fd-ball-icon,\n#fd-root.is-tucked #fd-ball .fd-ball-badge,
-#fd-ball .fd-ball-dot {
-    display: none !important;
-}
-
-@keyframes fd-pulse {\n    0% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0.65); }\n    70% { box-shadow: 0 0 0 9px rgba(255, 182, 72, 0); }\n    100% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0); }\n}\n\n/* ---------- 贴边隐藏 ---------- */\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"right\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.18));\n}\n\n#fd-root.is-tucked[data-side=\"left\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.18));\n}\n\n/* 贴边时露出的那道「握把」 */\n#fd-root.is-tucked #fd-ball::after {\n    content: \"\";\n    position: absolute;\n    top: 50%;\n    width: 3px;\n    height: 16px;\n    border-radius: 2px;\n    background: rgba(255, 255, 255, 0.55);\n    transform: translateY(-50%);\n}\n\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball::after { left: 7px; }\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball::after { right: 7px; }\n\n/* 贴边时只留一个「小把手」：图标和角标直接不显示，形状变成半圆 */\n#fd-root.is-tucked #fd-ball .fd-ball-icon,\n#fd-root.is-tucked #fd-ball .fd-ball-badge,\n#fd-ball .fd-ball-dot {\n    display: none !important;\n}\n\n@keyframes fd-pulse {\n    0% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0.65); }\n    70% { box-shadow: 0 0 0 9px rgba(255, 182, 72, 0); }\n    100% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0); }\n}\n\n/* ---------- 贴边隐藏 ---------- */\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"right\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.18));\n}\n\n#fd-root.is-tucked[data-side=\"left\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.18));\n}\n\n/* 贴边时露出的那道「握把」 */\n#fd-root.is-tucked #fd-ball::after {\n    content: \"\";\n    position: absolute;\n    top: 50%;\n    width: 3px;\n    height: 16px;\n    border-radius: 2px;\n    background: rgba(255, 255, 255, 0.55);\n    transform: translateY(-50%);\n}\n\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball::after { left: 7px; }\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball::after { right: 7px; }\n\n/* 贴边时只留一个「小把手」：图标和角标直接不显示，形状变成半圆 */\n#fd-root.is-tucked #fd-ball .fd-ball-icon,\n#fd-root.is-tucked #fd-ball .fd-ball-badge,\n#fd-ball .fd-ball-dot {\n    display: none !important;\n}\n\n@keyframes fd-pulse {\n    0% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0.65); }\n    70% { box-shadow: 0 0 0 9px rgba(255, 182, 72, 0); }\n    100% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0); }\n}\n\n/* ---------- 贴边隐藏 ---------- */\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"right\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.18));\n}\n\n#fd-root.is-tucked[data-side=\"left\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.18));\n}\n\n/* 贴边时露出的那道「握把」 */\n#fd-root.is-tucked #fd-ball::after {\n    content: \"\";\n    position: absolute;\n    top: 50%;\n    width: 3px;\n    height: 16px;\n    border-radius: 2px;\n    background: rgba(255, 255, 255, 0.55);\n    transform: translateY(-50%);\n}\n\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball::after { left: 7px; }\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball::after { right: 7px; }\n\n/* 贴边时只留一个「小把手」：图标和角标直接不显示，形状变成半圆 */\n#fd-root.is-tucked #fd-ball .fd-ball-icon,\n#fd-root.is-tucked #fd-ball .fd-ball-badge,\n#fd-ball .fd-ball-dot {\n    display: none !important;\n}\n\n@keyframes fd-pulse {\n    0% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0.65); }\n    70% { box-shadow: 0 0 0 9px rgba(255, 182, 72, 0); }\n    100% { box-shadow: 0 0 0 0 rgba(255, 182, 72, 0); }\n}\n\n/* ---------- 贴边隐藏 ---------- */\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.62));\n    box-shadow: none;\n}\n\n#fd-root.is-tucked[data-side=\"right\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * 0.18));\n}\n\n#fd-root.is-tucked[data-side=\"left\"]:hover #fd-ball.fd-ball {\n    transform: translateX(calc(var(--fd-size) * -0.18));\n}\n\n/* 贴边时露出的那道「握把」 */\n#fd-root.is-tucked #fd-ball::after {\n    content: \"\";\n    position: absolute;\n    top: 50%;\n    width: 3px;\n    height: 16px;\n    border-radius: 2px;\n    background: rgba(255, 255, 255, 0.55);\n    transform: translateY(-50%);\n}\n\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball::after { left: 7px; }\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball::after { right: 7px; }\n\n/* 贴边时只留一个「小把手」：图标和角标直接不显示，形状变成半圆 */\n#fd-root.is-tucked #fd-ball .fd-ball-icon,\n#fd-root.is-tucked #fd-ball .fd-ball-badge {\n    display: none;\n}\n\n#fd-root.is-tucked[data-side=\"right\"] #fd-ball.fd-ball {\n    border-radius: 999px 0 0 999px;\n}\n\n#fd-root.is-tucked[data-side=\"left\"] #fd-ball.fd-ball {\n    border-radius: 0 999px 999px 0;\n}\n\n/* ---------- 向下延伸的面板 ---------- */\n#fd-panel.fd-panel {\n    position: fixed;\n    display: none;\n    flex-direction: column;\n    box-sizing: border-box;\n    padding: 6px;\n    border-radius: 16px;\n    border: 1px solid var(--fd-line);\n    background: var(--fd-panel);\n    backdrop-filter: blur(16px) saturate(1.15);\n    -webkit-backdrop-filter: blur(16px) saturate(1.15);\n    box-shadow: var(--fd-shadow);\n    color: var(--fd-text);\n    font-size: 13px;\n    line-height: 1.45;\n    opacity: 0.96;\n    opacity: max(0.88, var(--fd-opacity));\n    overflow: hidden;\n    overscroll-behavior: contain;\n    transform-origin: top center;\n}\n\n#fd-panel.fd-panel.is-open {\n    display: flex;\n    animation: fd-drop 180ms cubic-bezier(0.2, 0.9, 0.3, 1);\n}\n\n@keyframes fd-drop {\n    from { opacity: 0; transform: translateY(-8px) scaleY(0.92); }\n    to { transform: none; }\n}\n\n.fd-view {\n    min-height: 0;\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    scrollbar-width: thin;\n    display: flex;\n    flex-direction: column;\n    gap: 5px;\n}\n\n.fd-view[hidden] {\n    display: none;\n}\n\n/* ---------- 主列表：竖着排的悬浮球 ---------- */\n.fd-view-list {\n    align-items: center;\n}\n\n.fd-dock-item {
+/* ---------- 向下延伸的面板 ---------- */\n#fd-panel.fd-panel {\n    position: fixed;\n    display: none;\n    flex-direction: column;\n    box-sizing: border-box;\n    padding: 6px;\n    border-radius: 16px;\n    border: 1px solid var(--fd-line);\n    background: var(--fd-panel);\n    backdrop-filter: blur(16px) saturate(1.15);\n    -webkit-backdrop-filter: blur(16px) saturate(1.15);\n    box-shadow: var(--fd-shadow);\n    color: var(--fd-text);\n    font-size: 13px;\n    line-height: 1.45;\n    opacity: 0.96;\n    opacity: max(0.88, var(--fd-opacity));\n    overflow: hidden;\n    overscroll-behavior: contain;\n    transform-origin: top center;\n}\n\n#fd-panel.fd-panel.is-open {\n    display: flex;\n    animation: fd-drop 180ms cubic-bezier(0.2, 0.9, 0.3, 1);\n}\n\n@keyframes fd-drop {\n    from { opacity: 0; transform: translateY(-8px) scaleY(0.92); }\n    to { transform: none; }\n}\n\n.fd-view {\n    min-height: 0;\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    scrollbar-width: thin;\n    display: flex;\n    flex-direction: column;\n    gap: 5px;\n}\n\n.fd-view[hidden] {\n    display: none;\n}\n\n/* ---------- 主列表：竖着排的悬浮球 ---------- */\n.fd-view-list {\n    align-items: center;\n}\n\n.fd-dock-item {
     flex: 0 0 auto;
     width: calc(var(--fd-size) * 0.913);
     height: calc(var(--fd-size) * 0.913);
@@ -57,6 +105,9 @@ if (!window.FloatingDock) {
 (function () {
     'use strict';
 
+    const dockArt = document.currentScript?.src
+        ? new URL('./dragon.webp', document.currentScript.src).href
+        : './dragon.webp';
     if (window.__fdLoaded) return;
     window.__fdLoaded = true;
 
@@ -739,17 +790,23 @@ if (!window.FloatingDock) {
         finally { window.__weuorStats?.record('收纳盒深度扫描', started); }
     }
 
-    function performScan() {
+    function performScan(roots = null) {
 
         const found = [];
         const seen = new Set();
-        for (const r of collectRoots()) walk(r, 0, found, seen);
+        for (const r of roots || collectRoots()) {
+            if (r.isConnected) walk(r, 0, found, seen);
+        }
 
         const adoptedSelectors = new Set(S.items.map((i) => i.selector));
         const ignored = new Set(S.settings.ignored);
-        const list = [];
-        const targets = new Set();
+        // Keep unaffected candidates, including targets inside shadow roots.
+        const list = roots ? S.discovered.filter(d =>
+            d.el.isConnected && d.host.isConnected && !roots.has(d.branch) && !roots.has(branchOf(d.host))
+        ) : [];
+        const targets = new Set(list.map(d => d.el));
         for (const host of found) {
+            if (list.length >= 12) break;
             const node = pickTarget(host) || host;
             if (targets.has(node)) continue;
             const sel = selectorFor(node);
@@ -760,13 +817,18 @@ if (!window.FloatingDock) {
             targets.add(node);
             list.push({
                 el: node,
+                host,
+                branch: branchOf(host),
                 selector: sel,
                 label: (preset && preset.label) || describe(node, host),
                 icon: (preset && preset.icon) || '✦',
             });
             if (list.length >= 12) break;
         }
-        const changed = list.length !== S.discovered.length;
+        const changed = list.length !== S.discovered.length || list.some((d, i) => {
+            const old = S.discovered[i];
+            return old.el !== d.el || old.label !== d.label || old.selector !== d.selector || old.icon !== d.icon;
+        });
         S.discovered = list;
         updateBadge();
         if (changed && S.view === 'settings' && S.els.panel && S.els.panel.classList.contains('is-open')) {
@@ -774,37 +836,63 @@ if (!window.FloatingDock) {
         }
     }
 
-    function scheduleScan() {
-        if (document.hidden || S.scanTimer) return;
+    // Match the scan boundaries used by collectRoots, even in a shadow tree.
+    function branchOf(node) {
+        while (node) {
+            const parent = node.parentElement || node.getRootNode?.().host;
+            if (!parent || parent === document.body || parent.id === 'movingDivs') return node;
+            node = parent;
+        }
+    }
+
+    const dirtyBranches = new Set();
+    let needsFullScan = false;
+    function scheduleScan(full = true) {
+        if (full) needsFullScan = true;
+        if (S.scanTimer) return;
         const delay = Math.max(400, 710 - (Date.now() - S.lastDeepScan));
         S.scanTimer = setTimeout(() => {
             S.scanTimer = null;
+            const roots = new Set(dirtyBranches);
+            dirtyBranches.clear();
+            const full = needsFullScan;
+            needsFullScan = false;
             if (document.hidden) return;
             tick();
-            scanDeep(false);
+            if (!S.ready || !S.settings.enabled || !S.settings.autoDiscover) return;
+            if (full) return scanDeep(true);
+            const started = performance.now();
+            try { performScan(roots); }
+            finally { window.__weuorStats?.record('收纳盒增量扫描', started); }
         }, delay);
     }
 
     function startObserver() {
         if (S.observer) return;
-        try {
-            S.observer = new MutationObserver((muts) => {
-                for (const m of muts) {
-                    if (!m.addedNodes || !m.addedNodes.length) continue;
-                    const t = m.target;
-                    if (t && t.nodeType === 1 && (t.closest('#chat') || t.closest('#fd-root'))) continue;
-                    let interesting = false;
-                    for (const n of m.addedNodes) {
-                        if (n.nodeType !== 1) continue;
-                        if (n.id === 'fd-root') continue;
-                        interesting = true;
-                        break;
+        const onChanges = records => {
+            if (document.hidden || !S.settings.enabled) return;
+            let changed = false;
+            for (const { target, addedNodes, removedNodes } of records) {
+                if (target.closest('#qr--bar, #extensionsMenu, #bl-panel') || isExcluded(target)) continue;
+                const boundary = target === document.body || target.id === 'movingDivs';
+                for (const nodes of [addedNodes, removedNodes]) {
+                    for (const node of nodes) {
+                        if (node.nodeType !== 1 || node.matches('script, style, link, noscript, #qr--bar, #extensionsMenu, #bl-panel, .bl-break') || isExcluded(node)) continue;
+                        changed = true;
+                        if (S.settings.autoDiscover) {
+                            if (node.id === 'movingDivs' || dirtyBranches.size >= 32) needsFullScan = true;
+                            else if (!needsFullScan) dirtyBranches.add(boundary ? node : branchOf(target));
+                        }
                     }
-                    if (interesting) { scheduleScan(); return; }
                 }
-            });
+            }
+            if (changed) scheduleScan(false);
+        };
+        if (window.__weuorWatchButtons) S.observer = window.__weuorWatchButtons(onChanges);
+        else {
+            S.observer = new MutationObserver(onChanges);
             S.observer.observe(document.body, { childList: true, subtree: true });
-        } catch (e) { /* ignore */ }
+        }
     }
 
     function tick() {
@@ -836,11 +924,13 @@ if (!window.FloatingDock) {
             'aria-controls': 'fd-panel',
             title: '收纳盒',
         });
-        ball.append(
-            el('span', { class: 'fd-ball-icon', 'aria-hidden': 'true' }, '🧺'),
-            // removed badge
-            // removed dot
-        );
+        ball.setAttribute('aria-label', '小龙娘 · 收纳盒');
+        const peek = el('span', { class: 'fd-peek', 'aria-hidden': 'true' });
+        const dragon = el('img', { class: 'fd-dragon', alt: '', draggable: 'false' });
+        dragon.onerror = () => { peek.textContent = '🐲'; };
+        dragon.src = window.__weuorDockArt || dockArt;
+        peek.append(dragon);
+        ball.append(peek);
 
         const panel = el('div', { id: 'fd-panel', class: 'fd-panel', role: 'dialog', 'aria-label': '悬浮收纳盒' });
         const viewList = el('div', { class: 'fd-view fd-view-list', id: 'fd-view-list' });
@@ -885,8 +975,8 @@ if (!window.FloatingDock) {
         const safeTop = clamp(top, 8, Math.max(8, vh - size - 8));
         S.els.root.style.top = safeTop + 'px';
         S.els.root.style.left = S.settings.side === 'right'
-            ? Math.max(8, vw - size - 12) + 'px'
-            : '12px';
+            ? Math.max(0, vw - size) + 'px'
+            : '0px';
         if (S.els.panel && S.els.panel.classList.contains('is-open')) positionPanel();
     }
 
@@ -1244,7 +1334,9 @@ if (!window.FloatingDock) {
             S.els.root.classList.remove('is-dragging');
             if (wasMoved) {
                 if (!cancelled) snapToEdge();
-            } else {
+                else applyRootPos();
+                resetIdleTimer();
+            } else if (!cancelled) {
                 onBallTap();
             }
             suppressClick = true;
@@ -1381,7 +1473,7 @@ if (!window.FloatingDock) {
 
         const curSize = clamp(Number(S.settings.size) || 46, 34, 64);
         const sizeRow = el('div', { class: 'flex-container alignItemsCenter', style: 'margin-top: 8px; gap: 8px;' });
-        const sizeLabel = el('span', { style: 'font-size: 13px; min-width: 52px;' }, '球大小');
+        const sizeLabel = el('span', { style: 'font-size: 13px; min-width: 52px;' }, '图标大小');
         const sizeInput = el('input', {
             type: 'range',
             id: 'fd_ext_size',
@@ -1427,7 +1519,7 @@ if (!window.FloatingDock) {
         content.append(btns);
 
         // 4. 说明文字
-        const note = el('p', { class: 'notes', style: 'margin-top: 8px; font-size: 12px; opacity: 0.7;' }, '提示：点击悬浮球直接展开收纳列表。悬浮球大小、贴边位置等可在悬浮球齿轮「⚙ 设置」中微调。');
+        const note = el('p', { class: 'notes', style: 'margin-top: 8px; font-size: 12px; opacity: 0.7;' }, '提示：贴边时点一下小龙娘让她探出，再点一下打开收纳列表。拖到屏幕另一侧可换边。');
         content.append(note);
 
         drawer.append(header, content);
