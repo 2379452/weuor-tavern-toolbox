@@ -45,6 +45,27 @@ function start() {
             <small>开关刷新后生效，请勿同时启用对应独立插件或脚本。</small>
             <div id="weuor-helper" hidden></div>
         </div>`;
+    const stats = document.createElement('details');
+    stats.innerHTML = '<summary>性能统计（本次页面）</summary><div></div><button type="button" class="menu_button">刷新统计</button>';
+    panel.querySelector('.inline-drawer-content').append(stats);
+    const samples = new Map();
+    window.__weuorStats = {
+        record(label, start) {
+            const row = samples.get(label) || { count: 0, total: 0 };
+            row.count++;
+            row.total += performance.now() - start;
+            samples.set(label, row);
+        },
+    };
+    const refresh = () => {
+        stats.querySelector('div').replaceChildren(...Array.from(samples, ([label, row]) => {
+            const line = document.createElement('div');
+            line.textContent = label + ' · ' + row.count + ' 次 · 累计 ' + row.total.toFixed(1) + ' ms';
+            return line;
+        }));
+    };
+    stats.ontoggle = () => { if (stats.open) refresh(); };
+    stats.querySelector('button').onclick = refresh;
     const content = panel.querySelector('.weuor-controls');
     const helper = panel.querySelector('#weuor-helper');
     for (const [id, name, action, open] of modules) {
@@ -102,7 +123,10 @@ function start() {
                 css.href = new URL('./' + id + '/style.css', import.meta.url).href;
                 document.head.append(css);
             }
-            import('./' + id + '/index.js').then(module => {
+            const startTime = performance.now();
+            const path = id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
+            import(path).then(module => {
+                window.__weuorStats.record(name + '入口加载', startTime);
                 showSettings = module.showSettings;
                 ready = true;
                 update();

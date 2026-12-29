@@ -4267,5 +4267,5 @@ function boot() {
   }, 1500);
 }
 
-if (!host[PST_INSTANCE_KEY]) boot();
+if (!host[PST_INSTANCE_KEY] || host[PST_INSTANCE_KEY].lazyEntry) boot();
 })();

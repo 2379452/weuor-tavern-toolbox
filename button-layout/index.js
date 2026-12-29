@@ -550,6 +550,7 @@
     if (!cfg) return;
     applyQrHoverShow();
     if (!cfg.enabled || applying) return;
+    const started = performance.now();
     applying = true;
     try {
       for (const target of Object.values(TARGETS)) applyTarget(target);
@@ -558,6 +559,7 @@
       warn('排版失败：', err);
     } finally {
       applying = false;
+      window.__weuorStats?.record("按钮排版", started);
     }
   }
 
@@ -1237,7 +1239,13 @@
       if (document.hidden) return;
       ensureMenuEntry();
       if (cfg && cfg.enabled) applyAll();
-    }, 2500);
+    }, 15000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        ensureMenuEntry();
+        schedule();
+      }
+    });
   }
 
   /* ============================== 启动 ============================== */

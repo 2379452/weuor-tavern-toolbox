@@ -734,6 +734,12 @@ if (!window.FloatingDock) {
         const now = Date.now();
         if (!force && now - S.lastDeepScan < 700) return;
         S.lastDeepScan = now;
+        const started = performance.now();
+        try { performScan(); }
+        finally { window.__weuorStats?.record('收纳盒深度扫描', started); }
+    }
+
+    function performScan() {
 
         const found = [];
         const seen = new Set();
@@ -769,8 +775,14 @@ if (!window.FloatingDock) {
     }
 
     function scheduleScan() {
-        clearTimeout(S.scanTimer);
-        S.scanTimer = setTimeout(() => scanDeep(false), 400);
+        if (document.hidden || S.scanTimer) return;
+        const delay = Math.max(400, 710 - (Date.now() - S.lastDeepScan));
+        S.scanTimer = setTimeout(() => {
+            S.scanTimer = null;
+            if (document.hidden) return;
+            tick();
+            scanDeep(false);
+        }, delay);
     }
 
     function startObserver() {
@@ -1494,8 +1506,11 @@ if (!window.FloatingDock) {
             if (S.settings.enabled) applyAll();
             hookEvents();
 
-            S.timers.push(setInterval(tick, 1500));
-            S.timers.push(setInterval(() => { if (S.settings.autoDiscover) scanDeep(false); }, 12000));
+            S.timers.push(setInterval(() => { if (!document.hidden) tick(); }, 6000));
+            S.timers.push(setInterval(() => { if (!document.hidden && S.settings.autoDiscover) scanDeep(false); }, 45000));
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) scheduleScan();
+            });
 
             const ac = typeof AbortController === 'function' ? new AbortController() : null;
             if (ac) {
