@@ -188,7 +188,7 @@ function start() {
             }
             const startTime = performance.now();
             const path = dock ? './floating-dock/index.js' : id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
-            import(dock || id === 'button-layout' ? path + '?v=0.1.25' : path).then(module => {
+            import(dock || id === 'button-layout' ? path + '?v=0.1.30' : path).then(module => {
                 window.__weuorStats.record(name + '入口加载', startTime);
                 showSettings = module.showSettings;
                 ready = true;

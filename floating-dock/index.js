@@ -165,7 +165,7 @@ if (!window.FloatingDock) {
 .fd-dialogue small { display:block; font-size:12px; letter-spacing:normal; margin:6px 0; }
 .fd-dialogue button { margin:3px; }
 .fd-dialogue .fd-sample:not(:empty) { background:#362c36; color:#f8e7df; padding:6px 10px; border-radius:12px; margin:8px 0; overflow-wrap:anywhere; }
-#fd-root .fd-notice:empty, #fd-root:is(.is-dragging,[data-picking="1"]) .fd-notice { display:none; }
+#fd-root .fd-notice:empty, #fd-root.is-dragging:not([data-notice="touch"]) .fd-notice, #fd-root[data-picking="1"] .fd-notice { display:none; }
 #fd-root .fd-notice::before { content:""; width:6px; height:6px; border-radius:50%; background:#c3b5c1; }
 #fd-root[data-notice="busy"] .fd-notice::before { background:#f6ce95; }
 #fd-root[data-notice="reply"] .fd-notice::before { background:#a6e1c8; }
@@ -225,6 +225,14 @@ if (!window.FloatingDock) {
 @media(prefers-reduced-motion:reduce){#fd-root .fd-tail-track {transition:none;}}
 #fd-root .fd-edge-tail { position:absolute; left:calc(var(--fd-size)*.71); top:calc(var(--fd-size)*1.12); width:calc(var(--fd-size)*.58); height:auto; opacity:0; user-select:none; pointer-events:none; filter:saturate(.70) brightness(.98); }
 #fd-root[data-side="left"]:not(.is-dragging) .fd-edge-tail { opacity:var(--fd-opacity); }
+
+#fd-root.lift-ready[data-side="left"]:not(.is-dragging):not([data-art-hidden="true"]) .fd-edge-tail {
+    pointer-events:auto; touch-action:none;
+    clip-path:inset(0 0 0 49%);
+}
+#fd-root.is-dragging[data-notice="touch"] .fd-notice {
+    z-index:10; left:var(--talk-x); right:auto; top:0; transform:translateX(-50%);
+}
 @media(prefers-reduced-motion:no-preference){#fd-root[data-motion="on"] .fd-edge-tail {transition:opacity 165ms ease;}}
 #fd-root.is-dragging.lift-ready .fd-lift {
     opacity:var(--fd-opacity);
@@ -269,7 +277,7 @@ if (!window.FloatingDock) {
     window.__fdLoaded = true;
 
     const EXT_ID = 'floating-dock';
-    const VERSION = '1.9.1';
+    const VERSION = '1.9.2';
     const hasDragon = window.__weuorFeatures?.dragon !== false;
     const hasDock = window.__weuorFeatures?.dock !== false;
     const ADOPT_CLASS = 'fd-adopted';
@@ -438,7 +446,7 @@ if (!window.FloatingDock) {
         s.dragonLines = {};
         for (const key of Object.keys(lines)) {
             const list = raw.dragonLines?.[key];
-            if (Array.isArray(list)) s.dragonLines[key] = list.filter(v => typeof v === 'string' && v.trim() && Array.from(v).length <= 28).slice(0,6);
+            if (Array.isArray(list)) s.dragonLines[key] = list.filter(v => typeof v === 'string' && v.trim() && Array.from(v).length <= 28).slice(0,9);
         }
         s.noticeSeconds = clamp(Number(raw.noticeSeconds) || 3, 1, 8);
         S.settings = s;
@@ -1254,16 +1262,22 @@ if (!window.FloatingDock) {
         if (S.settings.tucked) lastCheek = -Infinity;
     }
 
-    function reactAt(x, y) {
+    function bodyZone(x, y, tail) {
+        if (tail) return 'tail';
+        if (x < .43 || x > 1 || y < .32 || y > .59) return '';
+        return y < .46 ? 'chest' : 'waist';
+    }
+
+    function reactAt(x, y, zone) {
         const now = performance.now();
-        const cheek = y >= .215;
-        const mood = cheek ? (now - lastCheek < 2400 ? 'angry' : 'shy')
+        const cheek = !zone && y >= .215;
+        const mood = zone ? ({chest:'smile', waist:'shy', tail:'surprise'})[zone] : cheek ? (now - lastCheek < 2400 ? 'angry' : 'shy')
             : y < .15 && (x < .38 || x > .65) ? 'surprise' : 'smile';
         lastCheek = cheek ? now : -Infinity;
         clearTimeout(moodTimer);
         S.els.root.classList.remove('fd-blink');
         S.els.root.dataset.mood = mood;
-        if (S.settings.dragonTalk) speak(mood);
+        if (S.settings.dragonTalk) speak(zone || mood);
         moodTimer = setTimeout(resetMood, 1600);
     }
 
@@ -1664,13 +1678,15 @@ if (!window.FloatingDock) {
         const ball = S.els.ball;
         let pid = null;
         let sx = 0, sy = 0, sl = 0, st = 0, moved = false, ptype = 'mouse';
-        let hitX, hitY;
+        let hitX, hitY, zone;
         let lastX = 0, settle, lastMoveTime = 0;
 
         // 手指比鼠标抖，阈值放宽；否则轻微抖动会被当成拖拽，表现就是「点了没反应」
         const threshold = () => (ptype === 'mouse' ? 6 : 12);
 
-        ball.addEventListener('pointerdown', (e) => {
+        S.els.root.addEventListener('pointerdown', (e) => {
+            const tail = e.target.classList.contains('fd-edge-tail');
+            if (!tail && !ball.contains(e.target)) return;
             if (e.pointerType === 'mouse' && e.button !== 0) return;
             if (pid !== null) return;
             pid = e.pointerId;
@@ -1686,6 +1702,8 @@ if (!window.FloatingDock) {
             hitX = (sx - sl) / r.width;
             if (S.settings.side === 'left') hitX = 1 - hitX;
             hitY = (sy - st) / (3 * r.width);
+            if (S.settings.tucked) hitX -= .40;
+            zone = bodyZone(hitX, hitY, tail);
             try { ball.setPointerCapture(pid); } catch (err) { /* ignore */ }
         });
 
@@ -1701,6 +1719,7 @@ if (!window.FloatingDock) {
                 moved = true;
                 ball.classList.add('is-dragging');
                 S.els.root.classList.add('is-dragging');
+                if (S.settings.reactions) speak('lifted');
             }
             const size = S.settings.size;
             const { x, y, right, bottom } = viewportBounds();
@@ -1713,6 +1732,8 @@ if (!window.FloatingDock) {
             const h = Math.min(size * 3.00, (bottom-y)*.87, (right-x)*.95);
             const w = h*(740/900), margin = h*.085;
             const cx = left + size/2;
+            const pad = Math.min(108,(right-x)*.29);
+            S.els.root.style.setProperty('--talk-x', (clamp(cx,x+pad,right-pad)-left)+'px');
             const art = S.els.lift.style;
             art.setProperty('--lift-width', w+'px');
             // Align the eye anchor in the peek and lifted sprites.
@@ -1762,9 +1783,9 @@ if (!window.FloatingDock) {
                 resetIdleTimer();
             } else if (cancelled || Math.hypot(e.clientX-sx, e.clientY-sy) >= threshold()) {
                 resetIdleTimer();
-            } else if (S.settings.reactions && hitY >= 0 && hitY <= .32) {
+            } else if (S.settings.reactions && (zone || (hitY >= 0 && hitY < .32))) {
                 if (S.settings.tucked) untuck();
-                reactAt(hitX, hitY);
+                reactAt(hitX, hitY, zone);
                 resetIdleTimer();
             } else {
                 onBallTap();
@@ -2072,6 +2093,10 @@ if (!window.FloatingDock) {
         switchChat: ['切换聊天', '换个故事听啦？给我留个位置。', '主人，等我把上一页折个角。'],
         idle: ['安静了五分钟', '主人在想什么呀？尾巴都快绕成结了。', '我在这儿呢。慢慢想，不催你。'],
         moved: ['拖动换边', '这边的风景也不错嘛。', '落地！主人，下次飞慢一点呀。'],
+        chest: ['主人轻碰胸前的衣襟', '咦，衣襟歪了吗？', '这朵绣花是我自己挑的。', '主人，帮我把领口的花瓣摘下来嘛。', '这颗盘扣呀，我扣了三回才扣好。', '看仔细啦，花蕊里藏着一片小龙鳞。', '嘘，别告诉别人，我把点心藏在怀里了。', '欸？主人，手往上挪挪……头在这儿。', '我、我听见啦，不用戳第二下。', '刚才还想装睡的……这下装不下去了。'],
+        waist: ['主人轻碰腰间的佩饰', '慢一点，流苏要缠住啦。', '主人听，玉佩响了。', '呀，腰带上的结要散啦！', '主人也想学打这个结吗？我教你呀。', '叮当！猜猜我腰间挂了几枚铜钱？', '别挠啦，我一笑，龙角就要撞到你了。', '噫！差点把尾巴绷直了！', '主人，先说好，挠痒痒可算偷袭。', '我躲到另一边去，看你还够不够得着。'],
+        tail: ['主人轻碰龙尾', '呀，尾巴自己翘起来了！', '尾巴尖最怕痒啦。', '说好了，只许摸一下尾巴尖哦。', '我才没摇尾巴……是风吹的。', '主人，帮我看看尾巴上是不是沾了片叶子？', '再碰一下，尾巴可要勾住你的手指啦。', '抓到了？那这回换我抓你。', '嘘……别让它摇，我还在生你的气呢。', '主人松一下，我把尾巴绕到你手上。'],
+        lifted: ['主人把我提了起来', '欸？脚够不到地了！', '主人，带我飞去哪儿呀？', '等等，我还有一只鞋没穿好！', '主人，往左一点！我想看看那边。', '看好啦，小龙要腾云驾雾喽！', '飞高一点嘛，我想摸摸云。', '哎哎哎，等我先把尾巴收好！', '堂堂一条龙，居然让主人拎着飞……', '刚才那一下……能再来一回吗？'],
         smile: ['摸头', '嗯，再摸一下嘛。', '主人，今天也辛苦啦。', '唔……这样刚刚好。'],
         shy: ['戳脸', '主人，脸都被你戳红了。', '轻一点呀……', '怎么又捏我的脸？'],
         angry: ['连续戳脸', '哼，再戳我要躲起来了。', '说好只戳一下的！', '这回轮到我戳你啦。'],
@@ -2169,7 +2194,7 @@ if (!window.FloatingDock) {
         if (request !== pendingVoice) return;
         pendingVoice = null;
         if (!S.settings.dragonTalk || S.settings.hidden || document.hidden ||
-            S.settings.dragonLines[key]?.length === 0 || S.els.root.classList.contains('is-dragging')) return;
+            S.settings.dragonLines[key]?.length === 0 || (key !== 'lifted' && S.els.root.classList.contains('is-dragging'))) return;
         if (kind === 'scene' && (!S.settings.proactive || generation || S.picking ||
             document.querySelector('#send_textarea')?.value?.trim())) return;
         if (kind === 'touch' && !S.settings.reactions) return;
@@ -2190,6 +2215,7 @@ if (!window.FloatingDock) {
             return input;
         }
         const url = field('OpenAI 兼容地址','url','https://example.com/v1',voiceApi?.url);
+        box.append(el('small',{},'硅基流动国内站用 https://api.siliconflow.cn/v1，国际站用 https://api.siliconflow.com/v1。切换站点后请重新填写对应密钥。'));
         const token = field('API Key（本地免密可留空）','password','仅保留在当前页面');
         const pull = el('button',{type:'button',class:'fd-set-btn'},'拉取模型');
         const list = el('select',{'aria-label':'可用模型'});
@@ -2209,7 +2235,7 @@ if (!window.FloatingDock) {
         for (const input of [token,url]) input.addEventListener('input', resetModels);
         function credentials() {
             const endpoint = voiceEndpoint(url.value);
-            const key = token.value.trim() || (voiceApi?.url === endpoint ? voiceApi.token : '');
+            const key = token.value.trim().replace(/^(?:Bearer\s+)+/i, '').trim() || (voiceApi?.url === endpoint ? voiceApi.token : '');
             return {url:endpoint, token:key};
         }
         list.addEventListener('change', () => {
@@ -2233,8 +2259,16 @@ if (!window.FloatingDock) {
                     credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store'});
                 if (request !== active) return;
                 if (!res.ok) {
-                    feedback.textContent = [401,403].includes(res.status) ? '请检查 API Key 和模型列表权限。'
-                        : '拉取失败（HTTP ' + res.status + '），可手动填写模型 ID。';
+                    let code;
+                    try { code = (await res.json())?.code; } catch { /* 非 JSON 错误页 */ }
+                    if (request !== active) return;
+                    const suffix = /^\d{1,8}$/.test(String(code)) ? '，错误码 ' + code : '';
+                    const host = new URL(endpoint).hostname;
+                    const site = host === 'api.siliconflow.com' ? '硅基流动国际站' :
+                        host === 'api.siliconflow.cn' ? '硅基流动国内站' : host;
+                    const reason = res.status === 401 ? (config.token ? '认证失败，请核对密钥所属站点及完整性。' : '未填写 API Key。')
+                        : res.status === 403 ? '访问被拒绝，请检查账户和模型列表权限。' : '拉取失败，可手动填写模型 ID。';
+                    feedback.textContent = site + '（HTTP ' + res.status + suffix + '）' + reason;
                     return;
                 }
                 const body = await res.json();
@@ -2385,14 +2419,14 @@ if (!window.FloatingDock) {
             test.disabled = false;
             const k = pick.value;
             editor.value = (S.settings.dragonLines[k] ?? lines[k].slice(1)).join('\n');
-            note.textContent = editor.value ? '每行一句，最多 6 句，每句 28 字。' : '已静音此场景';
+            note.textContent = editor.value ? '每行一句，最多 9 句，每句 28 字。' : '已静音此场景';
             preview.textContent = '';
         }
         pick.addEventListener('change', load);
         editor.addEventListener('input', () => {
             const values = parseLines(editor.value);
-            const bad = values.length > 6 || values.some(x => Array.from(x).length > 28);
-            note.textContent = bad ? '超出限制，未保存。最多 6 句，每句 28 字。' :
+            const bad = values.length > 9 || values.some(x => Array.from(x).length > 28);
+            note.textContent = bad ? '超出限制，未保存。最多 9 句，每句 28 字。' :
                 values.length ? '已更新，共 ' + values.length + ' 句。' : '已静音此场景';
             test.disabled = bad;
             preview.textContent = '';
