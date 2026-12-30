@@ -155,7 +155,7 @@ if (!window.FloatingDock) {
     white-space:pre-line; width:max-content; box-sizing:border-box;
     max-width:min(210px,55vw); overflow-wrap:anywhere;
 }
-#fd-root[data-notice="touch"] .fd-notice::before { display:none; }
+#fd-root:is([data-notice="touch"],[data-notice="scene"]) .fd-notice::before { display:none; }
 #fd-root .fd-notice::before { flex:none; }
 .fd-dialogue { margin:10px 0; padding:10px; border:1px solid #c39aa856; border-radius:12px; }
 .fd-dialogue summary { cursor:pointer; font-weight:600; }
@@ -251,7 +251,7 @@ if (!window.FloatingDock) {
     }
 })();
 
-/* 收纳盒 Floating Dock v1.7.0 · for SillyTavern / TauriTavern
+/* 收纳盒 Floating Dock v1.8.2 · for SillyTavern / TauriTavern
  * 一个能贴边隐藏的球：点一下向下伸出被收纳的悬浮球，最底下是它自己的设置。
  * 设计原则：不碰别人的代码，只做「隐藏 + 代理点击」。
  */
@@ -268,7 +268,7 @@ if (!window.FloatingDock) {
     window.__fdLoaded = true;
 
     const EXT_ID = 'floating-dock';
-    const VERSION = '1.7.0';
+    const VERSION = '1.8.2';
     const ADOPT_CLASS = 'fd-adopted';
 
     const DEFAULTS = {
@@ -427,6 +427,8 @@ if (!window.FloatingDock) {
         s.motion = raw.motion !== false;
         s.reactions = raw.reactions !== false;
         s.generationHints = raw.generationHints !== false;
+        s.proactive = raw.proactive !== false;
+        s.sceneGap = clamp(Number(raw.sceneGap) || 3, 1, 30);
         s.dragonTalk = raw.dragonTalk !== false;
         s.talkGap = clamp(Number.isFinite(raw.talkGap) ? raw.talkGap : 3, 0, 30);
         s.dragonLines = {};
@@ -477,6 +479,8 @@ if (!window.FloatingDock) {
             st.motion = S.settings.motion;
             st.reactions = S.settings.reactions;
             st.generationHints = S.settings.generationHints;
+            st.proactive = S.settings.proactive;
+            st.sceneGap = S.settings.sceneGap;
             st.dragonTalk = S.settings.dragonTalk;
             st.dragonLines = { ...S.settings.dragonLines };
             st.talkGap = S.settings.talkGap;
@@ -1503,18 +1507,18 @@ if (!window.FloatingDock) {
         }));
         box.append(checkRow('显示回复生成状态', S.settings.generationHints, v => {
             S.settings.generationHints = v;
-            if (!v && S.els.root.dataset.notice !== 'touch') clearGeneration();
+            if (!v && notices[S.els.root.dataset.notice]) showNotice('');
             save();
         }));
         box.append(sliderRow('提示停留', S.settings.noticeSeconds, 1, 8, 1, v => {
             S.settings.noticeSeconds = v;
         }, v => v + ' 秒'));
-        box.append(checkRow('长按互动', S.settings.reactions, v => {
+        box.append(checkRow('轻点互动', S.settings.reactions, v => {
             S.settings.reactions = v;
             resetMood();
             save();
         }));
-        box.append(el('small', {}, '探出后，长按头顶、脸颊或龙角约半秒。连续长按脸颊会惹她生气。轻点可收回。'));
+        box.append(el('small', {}, '轻点头顶、脸颊或龙角即可互动。连续戳脸会惹她生气。轻点身体可探出或收回。'));
         box.append(sliderRow('探头停留', S.settings.peekSeconds, 1, 15, 1, v => {
             S.settings.peekSeconds = v;
             resetIdleTimer();
@@ -1696,10 +1700,7 @@ if (!window.FloatingDock) {
         const ball = S.els.ball;
         let pid = null;
         let sx = 0, sy = 0, sl = 0, st = 0, moved = false, ptype = 'mouse';
-        const holdMs = 420;
-        const canReact = () => S.settings.reactions &&
-            ['idle', 'open'].includes(S.els.root.dataset.state);
-        let pressedAt, holdTimer, reacted = false;
+        let hitX, hitY;
         let lastX = 0, settle, lastMoveTime = 0;
 
         // 手指比鼠标抖，阈值放宽；否则轻微抖动会被当成拖拽，表现就是「点了没反应」
@@ -1714,20 +1715,13 @@ if (!window.FloatingDock) {
             if (liftArt && S.els.lift.src !== liftArt) S.els.lift.src = liftArt;
             ptype = e.pointerType || 'mouse';
             moved = false;
-            pressedAt = e.timeStamp;
+            clearIdleTimer();
             lastX = sx = e.clientX; sy = e.clientY; lastMoveTime=performance.now();
             const r = S.els.root.getBoundingClientRect();
             sl = r.left; st = r.top;
-            reacted = false;
-            const x = (sx - sl) / r.width, y = (sy - st) / (3 * r.width);
-            if (canReact() && y <= .32) {
-                clearIdleTimer();
-                holdTimer = setTimeout(() => {
-                    if (pid === null || moved || !canReact()) return;
-                    reacted = true;
-                    reactAt(S.settings.side === 'left' ? 1 - x : x, y);
-                }, holdMs);
-            }
+            hitX = (sx - sl) / r.width;
+            if (S.settings.side === 'left') hitX = 1 - hitX;
+            hitY = (sy - st) / (3 * r.width);
             try { ball.setPointerCapture(pid); } catch (err) { /* ignore */ }
         });
 
@@ -1738,8 +1732,8 @@ if (!window.FloatingDock) {
             if (!moved && Math.hypot(dx, dy) < threshold()) return;
             if (!moved) {
                 clearIdleTimer();
-                clearTimeout(holdTimer);
                 resetMood();
+                cancelVoice();
                 moved = true;
                 ball.classList.add('is-dragging');
                 S.els.root.classList.add('is-dragging');
@@ -1779,7 +1773,6 @@ if (!window.FloatingDock) {
         const finish = (e, cancelled) => {
             if (pid === null) return;
             if (e && e.pointerId !== undefined && e.pointerId !== pid) return;
-            clearTimeout(holdTimer);
             const wasMoved = moved;
             try { ball.releasePointerCapture(pid); } catch (err) { /* ignore */ }
             pid = null;
@@ -1792,7 +1785,9 @@ if (!window.FloatingDock) {
                 resetMood();
                 if (!cancelled) {
                     const before = S.els.root.getBoundingClientRect().left;
+                    const oldSide = S.settings.side;
                     snapToEdge();
+                    if (oldSide !== S.settings.side) scene('moved');
                     const shift = before - S.els.root.getBoundingClientRect().left;
                     if (S.settings.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
                         S.els.root.animate?.([{translate: shift + 'px 0'}, {translate:'0px 0'}],
@@ -1801,7 +1796,11 @@ if (!window.FloatingDock) {
                 }
                 else applyRootPos();
                 resetIdleTimer();
-            } else if (cancelled || reacted || e.timeStamp - pressedAt >= holdMs) {
+            } else if (cancelled || Math.hypot(e.clientX-sx, e.clientY-sy) >= threshold()) {
+                resetIdleTimer();
+            } else if (S.settings.reactions && hitY >= 0 && hitY <= .32) {
+                if (S.settings.tucked) untuck();
+                reactAt(hitX, hitY);
                 resetIdleTimer();
             } else {
                 onBallTap();
@@ -1997,8 +1996,8 @@ if (!window.FloatingDock) {
         content.append(btns);
 
         // 4. 说明文字
-        const note = el('p', { class: 'notes', style: 'margin-top: 8px; font-size: 12px; opacity: 0.7;' }, '提示：贴边时点一下小龙娘让她探出，再点一下收回。收纳盒在快捷回复栏。拖到屏幕另一侧可换边。');
-        content.append(note, dialogueEditor());
+        const note = el('p', { class: 'notes', style: 'margin-top: 8px; font-size: 12px; opacity: 0.7;' }, '提示：轻点头部互动，轻点身体探出或收回。收纳盒在快捷回复栏。拖到屏幕另一侧可换边。');
+        content.append(note, dialogueEditor(), voiceSettings());
 
         if (embeddedHost) {
             S.els.settingsHost = host;
@@ -2050,6 +2049,15 @@ if (!window.FloatingDock) {
 
     // 生成联动仅保留布尔状态，不保存对话内容。
     const lines = {
+        morning: ['清晨问候', '早呀，主人。龙角上的露珠还没干呢。', '主人早！今天第一声招呼，归我啦。'],
+        noon: ['午间问候', '主人，午饭吃了吗？我想吃小笼包。', '中午好呀，借主人的肩膀打个盹？'],
+        afternoon: ['午后问候', '主人，坐这边，太阳刚好晒到尾巴。', '下午好！我给主人留了块桂花糕。'],
+        evening: ['晚间问候', '主人回来啦，今晚想听谁的故事？', '晚上好呀，给主人留了盏小灯。'],
+        late: ['深夜问候', '嘘……主人，夜深啦，我小声陪你。', '主人还没睡呀？我的尾巴借你当枕头。'],
+        welcomeBack: ['离开后回来', '主人回来啦！我刚把尾巴盘好。', '咦，主人？我才没一直盯着门口呢。'],
+        switchChat: ['切换聊天', '换个故事听啦？给我留个位置。', '主人，等我把上一页折个角。'],
+        idle: ['安静了五分钟', '主人在想什么呀？尾巴都快绕成结了。', '我在这儿呢。慢慢想，不催你。'],
+        moved: ['拖动换边', '这边的风景也不错嘛。', '落地！主人，下次飞慢一点呀。'],
         smile: ['摸头', '嗯，再摸一下嘛。', '主人，今天也辛苦啦。', '唔……这样刚刚好。'],
         shy: ['戳脸', '主人，脸都被你戳红了。', '轻一点呀……', '怎么又捏我的脸？'],
         angry: ['连续戳脸', '哼，再戳我要躲起来了。', '说好只戳一下的！', '这回轮到我戳你啦。'],
@@ -2075,15 +2083,177 @@ if (!window.FloatingDock) {
         return line;
     }
 
+    // 仅使用本地时间和界面事件，不读取聊天正文。
+    function greetingKey(hour) {
+        return hour < 5 ? 'late' : hour < 11 ? 'morning' : hour < 14 ? 'noon'
+            : hour < 18 ? 'afternoon' : hour < 23 ? 'evening' : 'late';
+    }
+
+    // API 配置仅驻留当前页面，不写入酒馆的同步设置。
+    let voiceApi = null, pendingVoice = null;
+    function cancelVoice() {
+        const active = pendingVoice;
+        pendingVoice = null;
+        active?.abort();
+    }
+
+    function voiceEndpoint(value) {
+        const url = new URL(value.trim());
+        const local = ['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+        if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
+            url.username || url.password || url.search || url.hash) throw Error('地址无效');
+        url.pathname = url.pathname.replace(/\/+$/, '');
+        if (url.pathname === '/') url.pathname = '/v1';
+        if (!url.pathname.endsWith('/chat/completions')) url.pathname += '/chat/completions';
+        return url.href;
+    }
+
+    async function voiceLine(config, key, signal) {
+        const headers = {'Content-Type':'application/json'};
+        if (config.token) headers.Authorization = 'Bearer ' + config.token;
+        const res = await fetch(config.url, {
+            method:'POST', headers, signal, credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
+            body:JSON.stringify({model:config.model, stream:false, max_tokens:80, messages:[
+                {role:'system', content:'你是陪伴主人的小龙娘，活泼、亲昵、有点俏皮。根据场景只说一句自然的中文，不超过28字，不加旁白、引号或动作。'},
+                {role:'user', content:lines[key][0]}
+            ]})
+        });
+        if (!res.ok) throw Error('HTTP ' + res.status);
+        const result = (await res.json())?.choices?.[0]?.message?.content;
+        const line = typeof result === 'string' ? result.trim() : '';
+        if (!line || /[\r\n]/.test(line) || Array.from(line).length > 28) throw Error('台词格式无效');
+        return line;
+    }
+
+    async function sayDragon(kind, key, fallback) {
+        cancelVoice();
+        if (!voiceApi) return showNotice(kind, fallback);
+        const request = pendingVoice = new AbortController();
+        const timeout = setTimeout(() => request.abort(), 4000);
+        let line = fallback;
+        try { line = await voiceLine(voiceApi, key, request.signal); }
+        catch { /* 离线、超时或返回格式异常时使用本地台词 */ }
+        finally { clearTimeout(timeout); }
+        if (request !== pendingVoice) return;
+        pendingVoice = null;
+        if (!S.settings.dragonTalk || S.settings.hidden || document.hidden ||
+            S.settings.dragonLines[key]?.length === 0 || S.els.root.classList.contains('is-dragging')) return;
+        if (kind === 'scene' && (!S.settings.proactive || generation || S.picking ||
+            document.querySelector('#send_textarea')?.value?.trim())) return;
+        if (kind === 'touch' && !S.settings.reactions) return;
+        showNotice(kind, line);
+    }
+
+    function voiceSettings() {
+        const box = el('details',{class:'fd-dialogue'});
+        box.append(el('summary',{},'小龙娘 · 台词 API（可选）'),
+            el('small',{},'仅本页生效，刷新后关闭。主动问候、情景和触摸互动会发送固定人设和场景名，可能产生费用。聊天正文和自定义台词不会发送。接口需允许浏览器跨域访问。'));
+        function field(label, type, placeholder, value) {
+            const input = el('input',{type, placeholder, autocomplete:'off', spellcheck:'false',
+                style:'display:block;width:100%;box-sizing:border-box;margin:4px 0 8px'});
+            input.value = value || '';
+            const row = el('label',{},label);
+            row.append(input);
+            box.append(row);
+            return input;
+        }
+        const url = field('OpenAI 兼容地址','url','https://example.com/v1',voiceApi?.url);
+        const model = field('模型名称','text','填写服务商提供的模型 ID',voiceApi?.model);
+        const token = field('API Key（本地免密可留空）','password','仅保留在当前页面');
+        const status = el('small',{role:'status'},voiceApi ? '已启用。重新应用时请重新填写密钥。' : '已关闭，使用本地台词。');
+        const apply = el('button',{type:'button',class:'fd-set-btn'},'本页启用');
+        const off = el('button',{type:'button',class:'fd-set-btn'},'关闭并清除');
+        apply.addEventListener('click', () => {
+            cancelVoice();
+            voiceApi = null;
+            if (!model.value.trim()) {status.textContent='未启用，请填写模型名称。';return;}
+            try {
+                voiceApi = {url:voiceEndpoint(url.value), model:model.value.trim(), token:token.value.trim()};
+                token.value = '';
+                status.textContent='已启用，下次互动时请求接口。失败时使用本地台词。';
+            } catch { status.textContent='未启用。请用 HTTPS 或本机 HTTP 地址，不含账号、参数或片段。'; }
+        });
+        off.addEventListener('click', () => {
+            cancelVoice();
+            voiceApi = null;
+            url.value = model.value = token.value = '';
+            status.textContent='已关闭，使用本地台词。';
+        });
+        box.append(apply, off, status);
+        return box;
+    }
+
+    let lastScene = -Infinity;
+    function scene(key) {
+        const {root} = S.els;
+        const s = S.settings;
+        if (!s.dragonTalk || !s.proactive || s.hidden || document.hidden || generation ||
+            root.dataset.notice || S.picking || root.classList.contains('is-dragging') ||
+            performance.now() < nextTalk || performance.now()-lastScene < s.sceneGap*60000 ||
+            document.activeElement?.matches('input,textarea:not(#send_textarea),[contenteditable="true"],[role="textbox"]:not(#send_textarea)') ||
+            document.querySelector('#send_textarea')?.value?.trim()) return;
+        const line = chooseLine(key);
+        if (!line) return;
+        lastScene = performance.now();
+        sayDragon('scene', key, line);
+    }
+
+    function installScenes() {
+        let away = document.hidden ? Date.now() : null;
+        let idle, pending, lastActivity = performance.now();
+        const started = lastActivity;
+        function activity() {
+            lastActivity = performance.now();
+            if (idle == null && !document.hidden) idle = setTimeout(checkIdle, 300000);
+        }
+        function checkIdle() {
+            idle = null;
+            if (document.hidden) return;
+            const remaining = 300000 - (performance.now() - lastActivity);
+            if (remaining > 0) idle = setTimeout(checkIdle, remaining);
+            else scene('idle');
+        }
+        function later(key, delay) {
+            clearTimeout(pending);
+            pending = setTimeout(() => scene(key || greetingKey(new Date().getHours())), delay);
+        }
+        for (const event of ['pointerdown','keydown','input','scroll']) {
+            document.addEventListener(event, activity, {capture:true, passive:true});
+        }
+        document.addEventListener('visibilitychange', () => {
+            clearTimeout(pending);
+            clearTimeout(idle);
+            idle = null;
+            if (document.hidden) {
+                cancelVoice();
+                away = Date.now();
+                if (S.els.root.dataset.notice === 'scene') showNotice('');
+                return;
+            }
+            activity();
+            if (away !== null && Date.now()-away >= 180000) later('welcomeBack', 1200);
+            away = null;
+        });
+        const c = ctx();
+        const changed = (c?.event_types || c?.eventTypes)?.CHAT_CHANGED;
+        if (changed && c.eventSource) c.eventSource.on(changed, () => {
+            if (performance.now()-started > 6000 && !document.hidden) later('switchChat', 1500);
+        });
+        if (!document.hidden) {
+            activity();
+            later(null, 3000);
+        }
+    }
+
     function speak(mood) {
         const { root } = S.els;
-        if (!S.settings.dragonTalk || !root || root.dataset.notice && root.dataset.notice !== 'touch') return;
+        if (!S.settings.dragonTalk || !root || root.dataset.notice && !['touch','scene'].includes(root.dataset.notice)) return;
         const now = performance.now();
         if (now < nextTalk && !(mood === 'angry' && previousTouch === 'shy')) return;
         const line = chooseLine(mood);
         if (!line) return;
         previousTouch = mood;
-        showNotice('touch', line);
+        sayDragon('touch', mood, line);
         nextTalk = now + S.settings.talkGap * 1000;
     }
 
@@ -2093,10 +2263,11 @@ if (!window.FloatingDock) {
             S.settings.dragonTalk = v;
             nextTalk = 0;
             if (!v) {
+                cancelVoice();
                 clearTimeout(busyLineTimer);
                 const k = S.els.root.dataset.notice;
                 if (k) S.els.notice.textContent = notices[k] || '';
-                if (k === 'touch') showNotice('');
+                if (k === 'touch' || k === 'scene') showNotice('');
             }
             save();
         });
@@ -2139,6 +2310,15 @@ if (!window.FloatingDock) {
             load();
         });
         box.append(el('summary', {}, '小龙娘 · 气泡台词'), toggle, gap,
+            checkRow('主动问候与情景台词', S.settings.proactive, v => {
+                S.settings.proactive = v;
+                if (!v && S.els.root.dataset.notice === 'scene') showNotice('');
+                save();
+            }),
+            sliderRow('主动间隔', S.settings.sceneGap, 1, 30, 1, v => {
+                S.settings.sceneGap = v;
+            }, v => v + ' 分钟'),
+            el('small', {}, '打开酒馆按时段问候。离开页面至少 3 分钟后返回、切换聊天、拖动换边或停留 5 分钟无操作时可能说话。主动台词共用最短间隔。'),
             el('small', {}, '从害羞转为生气时会立即回应。清空某项可关闭该场景的台词，酒馆状态提示仍保留。'),
             pick, editor, note, test, reset, preview);
         load();
@@ -2149,6 +2329,7 @@ if (!window.FloatingDock) {
     const notices = { busy: '生成中', reply: '收到回复', stopped: '已停止', empty: '未收到回复' };
 
     function showNotice(kind, line = "") {
+        cancelVoice();
         clearTimeout(busyLineTimer);
         const { root, notice } = S.els;
         clearTimeout(noticeTimer);
@@ -2184,10 +2365,10 @@ if (!window.FloatingDock) {
         listen(ev.GENERATION_AFTER_COMMANDS ? 'GENERATION_AFTER_COMMANDS' : 'GENERATION_STARTED',
             (type, opts, dryRun) => {
                 if (dryRun || type === 'quiet' || type === 'impersonate' || opts?.quiet_prompt ||
-                    !S.settings.generationHints || S.settings.hidden) return;
+                    S.settings.hidden) return;
                 clearGeneration();
                 generation = { received: false, ending: false };
-                showNotice('busy');
+                if (S.settings.generationHints) showNotice('busy');
                 // No polling. Clear a stale indicator if the host misses its end event.
                 staleTimer = setTimeout(clearGeneration, 15 * 60 * 1000);
             });
@@ -2203,7 +2384,7 @@ if (!window.FloatingDock) {
         listen('GENERATION_STOPPED', () => {
             if (!generation) return;
             clearGeneration();
-            showNotice('stopped');
+            if (S.settings.generationHints) showNotice('stopped');
         });
         listen('GENERATION_ENDED', () => {
             if (!generation || generation.ending) return;
@@ -2212,7 +2393,7 @@ if (!window.FloatingDock) {
             finishTimer = setTimeout(() => {
                 const received = generation?.received;
                 clearGeneration();
-                showNotice(received ? 'reply' : 'empty');
+                if (S.settings.generationHints) showNotice(received ? 'reply' : 'empty');
             }, 400);
         });
     }
@@ -2253,6 +2434,7 @@ if (!window.FloatingDock) {
             scanDeep(true);
             if (S.settings.enabled) applyAll();
             hookEvents();
+            installScenes();
 
             S.timers.push(setInterval(() => { if (!document.hidden) tick(); }, 6000));
             S.timers.push(setInterval(() => { if (!document.hidden && S.settings.autoDiscover) scanDeep(false); }, 45000));
