@@ -36,31 +36,43 @@ if (!window.FloatingDock) {
     pointer-events: none;
 }
 #fd-root[data-side="left"] .fd-peek { transform: scaleX(-1); }
-#fd-ball .fd-dragon {
+#fd-ball .fd-face {
     display: block;
+    position: relative;
     width: 100%;
     height: 100%;
-    object-fit: contain;
     filter: drop-shadow(0 1px 1px #27153788);
-    transition: transform 260ms ease-out;
+    transition: transform 460ms cubic-bezier(.22,.75,.27,1);
 }
-#fd-root.is-tucked #fd-ball .fd-dragon {
+#fd-ball .fd-dragon, #fd-ball .fd-lids {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+#fd-ball .fd-lids { opacity: 0; }
+#fd-root.is-tucked[data-state="tucked"] #fd-ball .fd-face {
+    /* The near eye ends at 56% of the artwork. */
+    transform: translateX(42%);
+}
+#fd-root.is-tucked[data-state="tucked"].fd-curious #fd-ball .fd-face {
     transform: translateX(13%);
-    animation: fd-peek 8s ease-in-out infinite;
 }
-@keyframes fd-peek {
-    0%, 65%, 100% { transform: translateX(13%); }
-    74%, 89% { transform: translateX(0); }
+#fd-root.fd-blink #fd-ball .fd-lids { animation: fd-blink 165ms ease-in-out; }
+@keyframes fd-blink {
+    0%,100% { opacity: 0; }
+    25%,70% { opacity: 1; }
 }
-#fd-root.is-tucked #fd-ball:is(:focus-visible,:active) .fd-dragon {
-    animation: none;
+#fd-root.is-tucked[data-state="tucked"] #fd-ball:is(:focus-visible,:active) .fd-face {
     transform: translateX(0);
+    transition-duration: 180ms;
 }
 @media (hover:hover) {
-    #fd-root.is-tucked #fd-ball:hover .fd-dragon { animation: none; transform: translateX(0); }
+    #fd-root.is-tucked[data-state="tucked"] #fd-ball:hover .fd-face { transform: translateX(0); transition-duration: 220ms; }
 }
 @media (prefers-reduced-motion:reduce) {
-    #fd-root #fd-ball .fd-dragon { animation: none !important; transition: none; }
+    #fd-root #fd-ball .fd-face { transition: none; }
+    #fd-root #fd-ball .fd-lids { animation: none; }
 }
 
 /* ---------- 向下延伸的面板 ---------- */\n#fd-panel.fd-panel {\n    position: fixed;\n    display: none;\n    flex-direction: column;\n    box-sizing: border-box;\n    padding: 6px;\n    border-radius: 16px;\n    border: 1px solid var(--fd-line);\n    background: var(--fd-panel);\n    backdrop-filter: blur(16px) saturate(1.15);\n    -webkit-backdrop-filter: blur(16px) saturate(1.15);\n    box-shadow: var(--fd-shadow);\n    color: var(--fd-text);\n    font-size: 13px;\n    line-height: 1.45;\n    opacity: 0.96;\n    opacity: max(0.88, var(--fd-opacity));\n    overflow: hidden;\n    overscroll-behavior: contain;\n    transform-origin: top center;\n}\n\n#fd-panel.fd-panel.is-open {\n    display: flex;\n    animation: fd-drop 180ms cubic-bezier(0.2, 0.9, 0.3, 1);\n}\n\n@keyframes fd-drop {\n    from { opacity: 0; transform: translateY(-8px) scaleY(0.92); }\n    to { transform: none; }\n}\n\n.fd-view {\n    min-height: 0;\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    scrollbar-width: thin;\n    display: flex;\n    flex-direction: column;\n    gap: 5px;\n}\n\n.fd-view[hidden] {\n    display: none;\n}\n\n/* ---------- 主列表：竖着排的悬浮球 ---------- */\n.fd-view-list {\n    align-items: center;\n}\n\n.fd-dock-item {
@@ -929,7 +941,13 @@ if (!window.FloatingDock) {
         const dragon = el('img', { class: 'fd-dragon', alt: '', draggable: 'false' });
         dragon.onerror = () => { peek.textContent = '🐲'; };
         dragon.src = window.__weuorDockArt || dockArt;
-        peek.append(dragon);
+        const face = el('span', { class: 'fd-face' });
+        // Closed eyelids in dragon.webp coordinates; mirror with the portrait.
+        face.innerHTML = '<svg class="fd-lids" viewBox="0 0 192 192" aria-hidden="true">' +
+            '<path fill="#fbe0df" d="M73 128Q93 116 111 130Q110 140 89 145L80 139Z M131 120Q138 102 162 104L159 119Q148 130 134 127Z"/>' +
+            '<path fill="#482634" d="M72 132Q88 143 108 130Q91 149 72 132 M131 121Q148 122 163 108Q153 126 131 121"/></svg>';
+        face.prepend(dragon);
+        peek.append(face);
         ball.append(peek);
 
         const panel = el('div', { id: 'fd-panel', class: 'fd-panel', role: 'dialog', 'aria-label': '悬浮收纳盒' });
@@ -947,6 +965,8 @@ if (!window.FloatingDock) {
         S.els.viewSettings = viewSettings;
         S.els.badge = ball.querySelector('.fd-ball-badge');
 
+        document.addEventListener('visibilitychange', syncPeek);
+        reducedMotion?.addEventListener?.('change', syncPeek);
         bindDrag();
         applyRootPos();
         applyOpacity();
@@ -956,7 +976,29 @@ if (!window.FloatingDock) {
         applyHidden();
     }
 
+    let peekTimer;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    function syncPeek() {
+        clearTimeout(peekTimer);
+        const root = S.els.root;
+        if (!root) return;
+        root.classList.remove('fd-curious', 'fd-blink');
+        const active = () => S.settings.enabled && !S.settings.hidden && S.settings.tucked &&
+            root.dataset.state === 'tucked' && !document.hidden && !reducedMotion?.matches;
+        if (!active()) return;
+        peekTimer = setTimeout(() => {
+            if (!active()) return;
+            root.classList.add('fd-curious');
+            peekTimer = setTimeout(() => {
+                if (!active()) return syncPeek();
+                if (Math.random() < 0.7) root.classList.add('fd-blink');
+                peekTimer = setTimeout(syncPeek, 750 + Math.random() * 850);
+            }, 650 + Math.random() * 550);
+        }, 5000 + Math.random() * 7000);
+    }
+
     function applyHidden() {
+        syncPeek();
         if (!S.els.ball) return;
         S.els.ball.style.display = S.settings.hidden ? 'none' : '';
     }
@@ -1021,6 +1063,7 @@ if (!window.FloatingDock) {
 
     function untuck() {
         S.settings.tucked = false;
+        syncPeek();
         applyTucked();
         save();
         renderPanel();
@@ -1056,6 +1099,7 @@ if (!window.FloatingDock) {
         p.setAttribute('aria-hidden', 'false');
         S.els.ball.setAttribute('aria-expanded', 'true');
         S.els.root.dataset.state = 'open';
+        syncPeek();
         positionPanel();
     }
 
@@ -1066,6 +1110,7 @@ if (!window.FloatingDock) {
         S.els.panel.setAttribute('aria-hidden', 'true');
         S.els.ball.setAttribute('aria-expanded', 'false');
         S.els.root.dataset.state = S.settings.tucked ? 'tucked' : 'idle';
+        syncPeek();
         setPicking(false);
         resetIdleTimer();
     }
@@ -1549,6 +1594,7 @@ if (!window.FloatingDock) {
     }
 
     function applyEnabled() {
+        syncPeek();
         if (S.settings.enabled) {
             if (S.els.root) S.els.root.style.display = '';
             applyAll();
