@@ -2,7 +2,7 @@ const modules = [
     ['tavern-optimize-helper', '优化助手', '设置'],
     ['variable-quick-edit', '变量速改', '编辑', () => window.__VQE__.panel.open()],
     ['button-layout', '按钮排版台', '排版', () => window.ButtonLayout.open()],
-    ['floating-dock', '悬浮收纳盒', '展开', () => window.FloatingDock.expand()],
+    ['floating-dock', '悬浮收纳盒', '设置'],
     ['preset-stitcher', '预设缝合台', '缝合', () => window.__PST_STITCHER_V1__.open()],
     ['destiny-opening', '命定开局生成器', '开局', () => window.DestinyOpening.open()],
 ];
@@ -98,8 +98,15 @@ function start() {
     stats.ontoggle = () => { if (stats.open) refresh(); };
     stats.querySelector('button').onclick = refresh;
     const content = panel.querySelector('.weuor-controls');
-    const helper = panel.querySelector('#weuor-helper');
+    const helperPanel = panel.querySelector('#weuor-helper');
     for (const [id, name, action, open] of modules) {
+        const dock = id === 'floating-dock';
+        const helper = dock ? document.createElement('div') : helperPanel;
+        if (dock) {
+            helper.id = 'weuor-dock';
+            helper.hidden = true;
+            helper.style.gridColumn = '1 / -1';
+        }
         const key = 'weuor-tavern-toolbox:' + id;
         const label = document.createElement('label');
         label.className = 'checkbox_label';
@@ -120,6 +127,11 @@ function start() {
         let showSettings;
         const update = () => {
             const pending = input.checked !== enabled;
+            if (dock && pending && !helper.hidden) {
+                helper.hidden = true;
+                window.FloatingDock?.closeSettings?.();
+                button.setAttribute('aria-expanded', 'false');
+            }
             button.disabled = pending || !ready;
             button.textContent = pending ? '待刷新' : !enabled ? '未启用' : !ready ? '加载中' :
                 !open && !helper.hidden ? '收起' : action;
@@ -133,7 +145,15 @@ function start() {
                 helper.hidden = !helper.hidden;
                 button.setAttribute('aria-expanded', String(!helper.hidden));
                 update();
-                if (!helper.hidden) await showSettings();
+                if (dock) {
+                    try {
+                        if (helper.hidden) window.FloatingDock.closeSettings();
+                        else await window.FloatingDock.showSettings(helper);
+                    } catch (error) {
+                        console.error('[酒馆工具箱] 收纳盒设置', error);
+                        helper.textContent = '收纳盒设置加载失败，请收起后重试。';
+                    }
+                } else if (!helper.hidden) await showSettings();
                 return;
             }
             try { await open(); }
@@ -145,6 +165,7 @@ function start() {
         update();
         label.append(input, name);
         content.append(label, button);
+        if (dock) content.append(helper);
         if (!input.checked) continue;
 
         const load = () => {

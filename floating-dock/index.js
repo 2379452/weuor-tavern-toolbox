@@ -132,6 +132,19 @@ if (!window.FloatingDock) {
     color: var(--fd-muted);
     font-size: calc(var(--fd-size) * 0.26);
 }\n\n.fd-dock-item.is-pulse {\n    animation: fd-pulse-item 700ms ease-out;\n}\n\n@keyframes fd-pulse-item {\n    0% { box-shadow: 0 0 0 0 rgba(122, 162, 255, 0.75); }\n    100% { box-shadow: 0 0 0 12px rgba(122, 162, 255, 0); }\n}\n\n/* ---------- 设置页 ---------- */\n.fd-view-settings {\n    gap: 8px;\n    padding: 2px;\n    font-size: 13px;\n}\n\n.fd-set-head {\n    display: flex;\n    align-items: center;\n    gap: 6px;\n    padding-bottom: 2px;\n}\n\n.fd-set-back {\n    width: 26px;\n    height: 26px;\n    padding: 0;\n    border: 0;\n    border-radius: 8px;\n    background: transparent;\n    color: var(--fd-text);\n    font-size: 18px;\n    line-height: 1;\n    cursor: pointer;\n}\n\n.fd-set-back:hover {\n    background: var(--fd-panel-2);\n}\n\n.fd-set-title {\n    font-weight: 700;\n    font-size: 13px;\n}\n\n.fd-set-ver {\n    margin-left: auto;\n    color: var(--fd-muted);\n    font-size: 11px;\n}\n\n.fd-set-row {\n    display: flex;\n    align-items: center;\n    gap: 8px;\n    min-height: 30px;\n}\n\n.fd-set-label {\n    flex: 0 0 46px;\n    color: var(--fd-muted);\n    font-size: 12px;\n}\n\n.fd-set-row input[type=\"range\"] {\n    flex: 1 1 auto;\n    min-width: 0;\n    accent-color: var(--fd-accent);\n}\n\n.fd-set-val {\n    flex: 0 0 40px;\n    text-align: right;\n    font-size: 12px;\n    color: var(--fd-muted);\n    font-variant-numeric: tabular-nums;\n}\n\n.fd-set-check {\n    cursor: pointer;\n}\n\n.fd-set-check input {\n    accent-color: var(--fd-accent);\n    margin: 0;\n}\n\n.fd-set-btn {\n    flex: 1 1 auto;\n    min-height: 32px;\n    padding: 6px 10px;\n    border-radius: 9px;\n    border: 1px solid var(--fd-line);\n    background: var(--fd-panel-2);\n    color: var(--fd-text);\n    font: inherit;\n    font-size: 12px;\n    cursor: pointer;\n    white-space: nowrap;\n}\n\n.fd-set-btn:hover {\n    background: rgba(255, 255, 255, 0.15);\n}\n\n.fd-set-btn-primary {\n    background: var(--fd-accent);\n    color: var(--fd-accent-ink);\n    border-color: transparent;\n    font-weight: 700;\n}\n\n.fd-set-ops {\n    display: flex;\n    gap: 6px;\n    margin-top: 2px;\n}\n\n.fd-set-section {\n    margin-top: 4px;\n    font-size: 11px;\n    font-weight: 700;\n    letter-spacing: 0.06em;\n    color: var(--fd-muted);\n}\n\n.fd-set-section-new {\n    color: #ffb648;\n}\n\n.fd-set-hint {\n    font-size: 12px;\n    color: var(--fd-muted);\n}\n\n.fd-set-item {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    gap: 8px;\n    padding: 4px 6px;\n    border-radius: 8px;\n    background: var(--fd-panel-2);\n}\n\n.fd-set-item-name {\n    min-width: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n}\n\n.fd-set-mini {\n    flex: 0 0 auto;\n    padding: 4px 9px;\n    border-radius: 7px;\n    border: 1px solid var(--fd-line);\n    background: transparent;\n    color: var(--fd-text);\n    font: inherit;\n    font-size: 11px;\n    cursor: pointer;\n}\n\n.fd-set-mini:hover {\n    background: rgba(255, 255, 255, 0.14);\n}\n\n.fd-set-mini-add {\n    color: #a8ecc0;\n    border-color: rgba(168, 236, 192, 0.45);\n}\n\n/* ---------- 点选模式 ---------- */\nbody.fd-picking,\nbody.fd-picking * {\n    cursor: crosshair !important;\n}\n\nbody.fd-picking::after {\n    content: \"点一下要收纳的悬浮球 / 悬浮窗（Esc 取消）\";\n    position: fixed;\n    left: 50%;\n    top: 14px;\n    transform: translateX(-50%);\n    z-index: 2147483000;\n    padding: 8px 14px;\n    border-radius: 999px;\n    background: rgba(12, 14, 22, 0.92);\n    color: #fff;\n    font-size: 12px;\n    line-height: 1.2;\n    pointer-events: none;\n    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);\n    white-space: nowrap;\n}\n\n/* ---------- 酒馆扩展设置区 ---------- */\n.fd-settings {\n    margin: 8px 0;\n    padding: 10px 12px;\n    border-radius: 12px;\n    border: 1px solid var(--SmartThemeBorderColor, rgba(127, 127, 127, 0.3));\n    background: rgba(127, 127, 127, 0.08);\n    font-size: 13px;\n}\n\n.fd-settings-title {\n    font-weight: 700;\n    margin-bottom: 6px;\n}\n\n.fd-settings-title small {\n    font-weight: 400;\n    opacity: 0.55;\n}\n\n.fd-settings-row {\n    display: flex;\n    align-items: center;\n    gap: 8px;\n    min-height: 30px;\n}\n\n.fd-settings-btns {\n    display: flex;\n    gap: 6px;\n    margin-top: 6px;\n    flex-wrap: wrap;\n}\n\n.fd-settings .fd-btn {\n    flex: 1 1 auto;\n    min-height: 32px;\n    padding: 6px 10px;\n    border-radius: 9px;\n    border: 1px solid var(--SmartThemeBorderColor, rgba(127, 127, 127, 0.35));\n    background: rgba(127, 127, 127, 0.14);\n    color: var(--SmartThemeBodyColor, inherit);\n    font: inherit;\n    font-size: 12px;\n    cursor: pointer;\n}\n\n.fd-settings .fd-btn:hover {\n    background: rgba(127, 127, 127, 0.26);\n}\n\n.fd-hint {\n    margin: 4px 0;\n    font-size: 12px;\n    line-height: 1.6;\n    opacity: 0.65;\n}\n\n/* ---------- 窄屏 / 矮屏 ---------- */\n@media (max-width: 640px), (max-height: 500px) {\n\n    .fd-set-btn {\n        min-height: 38px;\n        font-size: 13px;\n    }\n\n    .fd-set-row {\n        min-height: 36px;\n    }\n}\n\n/* 触屏去掉 hover 效果，避免点完卡住 */\n@media (hover: none) {\n    #fd-ball.fd-ball:hover {\n        border-color: var(--fd-line);\n    }\n    .fd-dock-item:hover {\n        background: var(--fd-panel-2);\n        border-color: var(--fd-line);\n    }\n}\n\n/* 减少动效偏好 */\n@media (prefers-reduced-motion: reduce) {\n    #fd-panel.fd-panel.is-open,\n    #fd-ball.fd-ball {\n        animation: none !important;\n        transition: none !important;\n    }\n    #fd-ball.has-new .fd-ball-dot {\n        animation: none;\n    }\n}\n`;
+        style.textContent += `
+#weuor-dock[hidden] { display:none; }
+#weuor-dock {
+    min-width:0; padding:10px; border:1px solid var(--fd-line); border-radius:10px;
+    --fd-line:rgba(150,150,160,.35); --fd-panel-2:rgba(150,150,160,.12);
+    --fd-muted:currentColor; --fd-text:currentColor; --fd-accent:#8eafff; --fd-accent-ink:#101524;
+}
+#weuor-dock input[type=range] { min-width:0; width:0; }
+#weuor-dock .fd-set-row, #weuor-dock .fd-set-ops { flex-wrap:wrap; }
+#weuor-toolbox #weuor-dock button { width:auto; min-width:0; }
+#weuor-toolbox #weuor-dock .fd-set-ico-btn { width:28px; }
+#weuor-dock .fd-management { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+`;
         (document.head || document.documentElement).appendChild(style);
     }
 })();
@@ -336,6 +349,7 @@ if (!window.FloatingDock) {
         const st = store();
         if (st) {
             st.enabled = S.settings.enabled;
+            st.hidden = S.settings.hidden;
             st.side = S.settings.side;
             st.top = S.settings.top;
             st.size = S.settings.size;
@@ -869,6 +883,7 @@ if (!window.FloatingDock) {
         });
         S.discovered = list;
         updateBadge();
+        if (changed && S.els?.management) refreshEmbedded();
         if (changed && S.view === 'settings' && S.els.panel && S.els.panel.classList.contains('is-open')) {
             renderPanel();
         }
@@ -1166,7 +1181,8 @@ if (!window.FloatingDock) {
         const isSettings = S.view === 'settings';
         S.els.viewList.hidden = isSettings;
         S.els.viewSettings.hidden = !isSettings;
-        if (isSettings) renderSettings(); else renderDock();
+        if (isSettings) renderSettings();
+        else { renderDock(); refreshEmbedded(); }
         updateBadge();
     }
 
@@ -1212,14 +1228,25 @@ if (!window.FloatingDock) {
 
     /* ---------- 设置页 ---------- */
 
+    function refreshEmbedded() {
+        if (S.els.management && !S.els.settingsHost.hidden) {
+            drawSettings(S.els.management, true);
+        }
+    }
+
     function renderSettings() {
-        const box = S.els.viewSettings;
+        if (S.view === 'settings') drawSettings(S.els.viewSettings, false);
+        refreshEmbedded();
+    }
+
+    function drawSettings(box, embedded) {
         box.textContent = '';
 
         const head = el('div', { class: 'fd-set-head' });
         const back = el('button', { class: 'fd-set-back', type: 'button', 'aria-label': '返回' }, '‹');
         back.addEventListener('click', (e) => { e.stopPropagation(); setView('list'); });
-        head.append(back, el('span', { class: 'fd-set-title' }, '收纳设置'), el('small', { class: 'fd-set-ver' }, 'v' + VERSION));
+        if (!embedded) head.append(back);
+        head.append(el('span', { class: 'fd-set-title' }, '收纳设置'), el('small', { class: 'fd-set-ver' }, 'v' + VERSION));
         box.append(head);
 
         // 贴边隐藏与方向
@@ -1236,18 +1263,20 @@ if (!window.FloatingDock) {
             applyRootPos();
             save();
             renderSettings();
-            positionPanel();
+            if (!embedded) positionPanel();
         });
         tuckRow.append(tuckBtn, swapBtn);
         box.append(tuckRow);
 
         box.append(checkRow('自动发现新的悬浮球', S.settings.autoDiscover, (v) => {
             S.settings.autoDiscover = v;
+            renderSettings();
             if (v) scanDeep(true);
             save();
         }));
         box.append(checkRow('唤醒后自动收起', S.settings.autoCollapse, (v) => {
             S.settings.autoCollapse = v;
+            renderSettings();
             save();
         }));
 
@@ -1429,13 +1458,14 @@ if (!window.FloatingDock) {
         S.picking = !!on;
         document.body.classList.toggle('fd-picking', S.picking);
         if (S.els.root) S.els.root.dataset.picking = S.picking ? '1' : '0';
-        if (S.view === 'settings' && S.els.viewSettings && !S.els.viewSettings.hidden) renderSettings();
+        renderSettings();
     }
 
     function onPickPointer(e) {
         if (!S.picking) return;
         const path = typeof e.composedPath === 'function' ? e.composedPath() : null;
         const t = (path && path.length ? path[0] : null) || e.target;
+        if (t?.closest?.('#weuor-toolbox')) return;
         if (!t || (S.els.root && (S.els.root === t || (path ? path.includes(S.els.root) : S.els.root.contains(t))))) return;
         e.preventDefault();
         e.stopPropagation();
@@ -1449,10 +1479,14 @@ if (!window.FloatingDock) {
 
     /* ============================ 酒馆扩展设置区（统一标准抽屉格式） ============================ */
 
-    function mountSettings() {
-        const host = document.querySelector('#extensions_settings2') || document.querySelector('#extensions_settings');
+    function mountSettings(embeddedHost) {
+        if (window.__weuorToolboxStarted && !embeddedHost) {
+            mountWandMenu();
+            return;
+        }
+        const host = embeddedHost || document.querySelector('#extensions_settings2') || document.querySelector('#extensions_settings');
         if (!host) return;
-        const old = host.querySelector('#fd-settings');
+        const old = !embeddedHost && host.querySelector('#fd-settings');
         if (old) old.remove();
 
         const box = el('div', { id: 'fd-settings', class: 'extension_container' });
@@ -1468,7 +1502,7 @@ if (!window.FloatingDock) {
         });
         header.append(titleB, icon);
 
-        const content = el('div', { class: 'inline-drawer-content' });
+        const content = el('div', { class: embeddedHost ? 'fd-controls' : 'inline-drawer-content' });
 
         // 1. 启用与隐藏开关
         const switchRow = el('div', { class: 'flex-container flexGap10', style: 'align-items: center; flex-wrap: wrap; margin-bottom: 6px;' });
@@ -1568,13 +1602,22 @@ if (!window.FloatingDock) {
             scanDeep(true);
             toast('发现 ' + S.discovered.length + ' 个可收纳对象');
         });
-        btns.append(bOpen, bTuck, bScan);
+        if (!embeddedHost) btns.append(bOpen, bTuck);
+        btns.append(bScan);
         content.append(btns);
 
         // 4. 说明文字
         const note = el('p', { class: 'notes', style: 'margin-top: 8px; font-size: 12px; opacity: 0.7;' }, '提示：贴边时点一下小龙娘让她探出，再点一下打开收纳列表。拖到屏幕另一侧可换边。');
         content.append(note);
 
+        if (embeddedHost) {
+            S.els.settingsHost = host;
+            S.els.management = el('div', { class: 'fd-management' });
+            content.append(S.els.management);
+            host.replaceChildren(content);
+            refreshEmbedded();
+            return;
+        }
         drawer.append(header, content);
         box.append(drawer);
 
@@ -1684,6 +1727,7 @@ if (!window.FloatingDock) {
             document.addEventListener('pointerdown', (e) => {
                 if (!S.els.panel || !S.els.panel.classList.contains('is-open')) return;
                 if (S.els.root.contains(e.target)) return;
+                if (e.target.closest?.("#weuor-dock, [aria-controls=weuor-dock]")) return;
                 if (S.picking) return;
                 closePanel();
             }, sigCapOpt);
@@ -1729,6 +1773,15 @@ if (!window.FloatingDock) {
 
     const API = {
         version: VERSION,
+        async showSettings(host) {
+            await API.ready;
+            if (host.hidden) return;
+            if (!S.ready) throw new Error('收纳盒尚未初始化');
+            mountSettings(host);
+        },
+        closeSettings() {
+            if (S.picking) setPicking(false);
+        },
         async expand() {
             await API.ready;
             if (!S.settings.enabled) API.toggle(true);
