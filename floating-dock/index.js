@@ -207,7 +207,17 @@ if (!window.FloatingDock) {
     translate:-50% 0;
     filter:saturate(.70) brightness(.98) drop-shadow(0 1px 1px #27153788);
 }
-#fd-root .fd-edge-tail { position:absolute; left:calc(var(--fd-size)*.31); top:calc(var(--fd-size)*1.12); width:calc(var(--fd-size)*.58); height:auto; opacity:0; user-select:none; pointer-events:none; filter:saturate(.70) brightness(.98); }
+#fd-root .fd-tail-track {
+    position:absolute; left:0; top:0; width:var(--fd-size); height:calc(var(--fd-size)*3);
+    pointer-events:none; transition:transform 460ms cubic-bezier(.22,.75,.27,1);
+}
+#fd-root[data-side="left"].is-tucked[data-state="tucked"] .fd-tail-track {transform:translateX(-40%);}
+@media(prefers-reduced-motion:no-preference){
+    #fd-root[data-motion="on"] .fd-tail-track {transition:transform 480ms cubic-bezier(.2,.85,.31,1.13);}
+    #fd-root[data-motion="on"][data-side="left"]:not(.is-dragging)[data-state="tucked"] .fd-tail-track {animation:fd-breathe 4.8s ease-in-out infinite;}
+}
+@media(prefers-reduced-motion:reduce){#fd-root .fd-tail-track {transition:none;}}
+#fd-root .fd-edge-tail { position:absolute; left:calc(var(--fd-size)*.71); top:calc(var(--fd-size)*1.12); width:calc(var(--fd-size)*.58); height:auto; opacity:0; user-select:none; pointer-events:none; filter:saturate(.70) brightness(.98); }
 #fd-root[data-side="left"]:not(.is-dragging):not([data-state="open"]) .fd-edge-tail { opacity:var(--fd-opacity); }
 @media(prefers-reduced-motion:no-preference){#fd-root[data-motion="on"] .fd-edge-tail {transition:opacity 165ms ease;}}
 #fd-root.is-dragging.lift-ready .fd-lift {
@@ -1180,7 +1190,9 @@ if (!window.FloatingDock) {
         };
         atlas.onerror = () => root.classList.remove('lift-ready');
         atlas.src = window.__weuorDockLiftArt || dockLiftArt;
-        root.append(edgeTail, ball, lift, panel, notice);
+        const track = el('span', {class:'fd-tail-track','aria-hidden':'true'});
+        track.append(edgeTail);
+        root.append(track, ball, lift, panel, notice);
         S.els.lift = lift;
         document.body.append(root);
 
