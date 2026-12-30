@@ -120,6 +120,51 @@ if (!window.FloatingDock) {
 #weuor-toolbox #weuor-dock .fd-set-ico-btn { width:28px; }
 #weuor-dock .fd-management { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
 `;
+        style.textContent += `
+@media (prefers-reduced-motion: no-preference) {
+    #fd-root[data-motion="on"] #fd-ball .fd-face {
+        transition: transform 480ms cubic-bezier(.2,.85,.31,1.13);
+    }
+    #fd-root[data-motion="on"]:not(.is-dragging)[data-state="tucked"] .fd-peek {
+        animation: fd-breathe 4.8s ease-in-out infinite;
+    }
+    #fd-root[data-motion="on"] #fd-ball { transition: rotate 300ms cubic-bezier(.22,1.55,.45,1); }
+    #fd-root[data-motion="on"].is-dragging #fd-ball { rotate: var(--fd-lean,0deg); transition-duration: 90ms; }
+    #fd-root[data-motion="on"].fd-blink #fd-ball .fd-lids {
+
+        animation: fd-blink 250ms ease-in-out 380ms;
+    }
+    #fd-root[data-motion="on"].fd-blink #fd-ball .fd-far-lid {
+        display: none;
+    }
+}
+.fd-face .fd-expression {
+    position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+}
+.fd-expression, .fd-expression :is(.fd-cheeks,.fd-upturn,.fd-angry,.fd-surprise) { display:none; }
+[data-mood]:not([data-mood=""]) .fd-face .fd-expression,
+:is([data-mood="smile"],[data-mood="shy"]) .fd-expression .fd-upturn,
+[data-mood="angry"] .fd-expression .fd-angry,
+[data-mood="surprise"] .fd-expression .fd-surprise,
+:is([data-mood="shy"],[data-mood="angry"]) .fd-expression .fd-cheeks { display:block; }
+#fd-root[data-mood="smile"] #fd-ball .fd-lids {
+    animation:none !important; opacity:0;
+}
+@media (prefers-reduced-motion:no-preference) {
+    #fd-root[data-motion="on"][data-mood="angry"] .fd-peek { animation:fd-shake .35s ease-out; }
+    #fd-root[data-motion="on"][data-mood="surprise"] .fd-peek { animation:fd-hop .45s ease-out; }
+    #fd-root[data-motion="on"][data-mood="shy"] .fd-peek { animation:fd-dip 1.2s ease-in-out; }
+}
+@keyframes fd-dip { 40%,65% { translate:0 3%; } }
+@keyframes fd-hop { 30% { translate:0 -2%; } 60% { translate:0 1%; } }
+@keyframes fd-shake { 20%,60% { translate:-4% 0; } 40%,80% { translate:4% 0; } }
+@keyframes fd-breathe { 0%,100% { translate: 0 0; } 50% { translate: 0 1.25%; } }
+#fd-root[data-paused="true"] #fd-ball * { animation-play-state: paused !important; }
+#fd-root.is-tucked:not(.is-dragging) { pointer-events:none; }
+#fd-root.is-tucked:not(.is-dragging) #fd-ball { pointer-events:none; }
+#fd-root.is-tucked:not(.is-dragging) #fd-ball::after { content:""; position:absolute; inset:0 0 0 20%; pointer-events:auto; }
+#fd-root.is-tucked:not(.is-dragging)[data-side="left"] #fd-ball::after { inset:0 20% 0 0; }
+`;
         (document.head || document.documentElement).appendChild(style);
     }
 })();
@@ -138,7 +183,7 @@ if (!window.FloatingDock) {
     window.__fdLoaded = true;
 
     const EXT_ID = 'floating-dock';
-    const VERSION = '1.3.0';
+    const VERSION = '1.4.0';
     const ADOPT_CLASS = 'fd-adopted';
 
     const DEFAULTS = {
@@ -293,6 +338,9 @@ if (!window.FloatingDock) {
         s.side = s.side === 'left' ? 'left' : 'right';
         s.tucked = !!s.tucked;
         s.hidden = !!s.hidden;
+        s.peekSeconds = clamp(Number(s.peekSeconds) || 3, 1, 15);
+        s.motion = raw.motion !== false;
+        s.reactions = raw.reactions !== false;
         S.settings = s;
         S.items = s.items.map((d) => Object.assign({
             id: uid(),
@@ -332,6 +380,9 @@ if (!window.FloatingDock) {
             st.tucked = S.settings.tucked;
             st.zIndex = S.settings.zIndex;
             st.autoDiscover = S.settings.autoDiscover;
+            st.motion = S.settings.motion;
+            st.reactions = S.settings.reactions;
+            st.peekSeconds = S.settings.peekSeconds;
             st.autoCollapse = S.settings.autoCollapse;
             st.items = S.items.map((it) => ({
                 id: it.id,
@@ -959,9 +1010,54 @@ if (!window.FloatingDock) {
         dragon.src = window.__weuorDockArt || dockArt;
         const face = el('span', { class: 'fd-face' });
         // Closed eyelids in dragon.webp coordinates; mirror with the portrait.
-        face.innerHTML = '<svg class="fd-lids" viewBox="0 0 724 2172" aria-hidden="true">' +
-            '<path fill="#fbe6e6" d="M300 550Q358 515 392 521L414 539Q410 574 345 577Z M481 481Q521 452 581 445L565 501Q548 525 499 524Z"/>' +
-            '<path fill="#482634" d="M309 550Q358 571 410 536Q370 578 309 550 M490 497Q536 505 575 460Q546 514 490 497"/></svg>';
+        face.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="fd-lids" viewBox="0 0 360 1080" aria-hidden="true">
+<defs>
+<clipPath id="fd-lid-near-cut"><path d="M153 275 L160 266 L165 259 L166 261 L173 255 L178 258 L176 254 L184 251 L193 256 L190 252 L200 257 L197 251 Q205 260 216 264 L217 290 L177 292 L169 287 L160 279Z"/></clipPath>
+<clipPath id="fd-lid-far-cut"><path d="M239 248 L245 240 L242 248 L249 232 L258 225 L261 229 L263 224 L270 221 L271 225 L274 223 L279 225 L284 221 L282 226 Q287 227 295 223 L289 232 Q287 239 289 248 L281 262 L245 269Z"/></clipPath>
+<linearGradient id="fd-lid-near" x1="0%" y1="60%" x2="100%" y2="48%">
+<stop stop-color="#ce9999"/><stop offset=".28" stop-color="#f2caca"/><stop offset=".75" stop-color="#f8dfdd"/><stop offset="1" stop-color="#fae7e6"/>
+</linearGradient>
+<linearGradient id="fd-lid-far" gradientUnits="userSpaceOnUse" x1="241" y1="0" x2="296" y2="0">
+<stop stop-color="#f9e3e2"/><stop offset=".57" stop-color="#f5d1cf"/><stop offset=".76" stop-color="#ebc0bd"/><stop offset=".83" stop-color="#dcaaa8"/><stop offset=".875" stop-color="#684d54"/><stop offset="1" stop-color="#382f38"/>
+</linearGradient>
+<filter id="fd-lid-soft" x="-30%" y="-50%" width="160%" height="200%">
+<feGaussianBlur stdDeviation="1.45"/>
+</filter>
+</defs>
+<g clip-path="url(#fd-lid-near-cut)">
+<path fill="url(#fd-lid-near)" filter="url(#fd-lid-soft)" d="M153 275 Q171 248 205 256 L214 267 Q210 284 179 290 Q162 286 153 275Z"/>
+<path fill="#ad797b" opacity=".28" d="M164 271 Q182 257 204 263 Q183 259 164 271"/>
+<path fill="#482634" d="M151 274 C164 279 189 278 207 267 Q194 279 174 280 Q163 280 158 277Z"/>
+</g>
+<g class="fd-far-lid" clip-path="url(#fd-lid-far-cut)">
+<path fill="url(#fd-lid-far)" filter="url(#fd-lid-soft)" d="M241 247 Q250 223 286 223 L296 222 Q288 262 258 264 L246 260Z"/>
+<path fill="#ad797b" opacity=".31" d="M246 243Q259 229 281 231Q260 231 246 243"/>
+<path fill="#482634" d="M246 249 Q270 250 292 228 C282 245 262 255 246 249 M280 239l10-5 -6 6 5-1 -11 5 5-1 -12 3Z"/>
+</g></svg>`;
+        face.insertAdjacentHTML('beforeend', `<svg class="fd-expression" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 1080" aria-hidden="true">
+<defs>
+<radialGradient id="fd-blush"><stop stop-color="#ec6579" stop-opacity=".67"/><stop offset="1" stop-color="#ea6783" stop-opacity="0"/></radialGradient>
+</defs>
+<g class="fd-cheeks" transform="rotate(-16 231 272)">
+<ellipse fill="url(#fd-blush)" cx="184" cy="282" rx="28" ry="14"/>
+<ellipse fill="url(#fd-blush)" cx="278" cy="282" rx="24" ry="14"/>
+<path stroke="#bd586c" stroke-width="2" opacity=".7" d="M177 285l4-7m3 7 4-7m3 7 4-7m74 7 4-7m3 7 4-7m3 7 4-7"/>
+</g>
+<g transform="rotate(-16 241 291)" stroke-linecap="round">
+<ellipse cx="241" cy="291" rx="11" ry="6" fill="#fbe7e6"/>
+<path class="fd-upturn" d="M234 291q7 5 14-1" fill="none" stroke="#91495a" stroke-width="2.5"/>
+<path class="fd-angry" d="M230 294q5-9 11-4 6-5 11 4" fill="none" stroke="#733344" stroke-width="3"/>
+<ellipse class="fd-surprise" cx="241" cy="292" rx="6" ry="8" fill="#8a4055" stroke="#6c3244" stroke-width="2"/>
+</g>
+<g class="fd-angry" stroke-linecap="round">
+<path d="M165 246Q189 243 207 253M245 240Q258 220 279 215" fill="none" stroke="#492636" stroke-width="5"/>
+<path d="M95 151q13 0 13-13m10 0q0 13 13 13m0 10q-13 0-13 13m-10 0q0-13-13-13" fill="none" stroke="#fa9c9c" stroke-width="7"/>
+</g>
+<g class="fd-surprise" fill="#ffe6ae" stroke="#6c3847" stroke-width="3" transform="rotate(-16 63 200)">
+<path d="M53 168Q63 159 73 168L67 206H59Z"/><circle cx="63" cy="219" r="7"/>
+</g>
+</svg>
+`);
         face.prepend(dragon);
         peek.append(face);
         ball.append(peek);
@@ -993,6 +1089,35 @@ if (!window.FloatingDock) {
     function applyHidden() {
         if (!S.els.ball) return;
         S.els.ball.style.display = S.settings.hidden ? 'none' : '';
+        resetMood();
+    }
+
+    let moodTimer, lastCheek = -Infinity;
+    function resetMood() {
+        clearTimeout(moodTimer);
+        const root = S.els.root;
+        if (!root) return;
+        root.dataset.mood = '';
+        if (S.settings.tucked) lastCheek = -Infinity;
+    }
+
+    function reactAt(x, y) {
+        const now = performance.now();
+        const cheek = y >= .215;
+        const mood = cheek ? (now - lastCheek < 2400 ? 'angry' : 'shy')
+            : y < .15 && (x < .38 || x > .65) ? 'surprise' : 'smile';
+        lastCheek = cheek ? now : -Infinity;
+        clearTimeout(moodTimer);
+        S.els.root.classList.remove('fd-blink');
+        S.els.root.dataset.mood = mood;
+        moodTimer = setTimeout(resetMood, 1600);
+    }
+
+    function viewportBounds() {
+        const v = window.visualViewport;
+        const x = v?.offsetLeft || 0, y = v?.offsetTop || 0;
+        return { x, y, right: x + (v?.width || window.innerWidth || 360),
+            bottom: y + (v?.height || window.innerHeight || 640) };
     }
 
     function applyRootPos() {
@@ -1000,17 +1125,11 @@ if (!window.FloatingDock) {
         const size = S.settings.size;
         S.els.root.style.setProperty('--fd-size', size + 'px');
         S.els.root.dataset.side = S.settings.side;
-        // 某些手机浏览器首帧 innerWidth/innerHeight 还是 0，退回文档尺寸
-        const vw = window.innerWidth || document.documentElement.clientWidth || 360;
-        const vh = window.innerHeight || document.documentElement.clientHeight || 640;
-        const top = S.settings.top === null || S.settings.top === undefined
-            ? Math.round(vh * 0.62)
-            : S.settings.top;
-        const safeTop = clamp(top, 8, Math.max(8, vh - 3 * size - 8));
-        S.els.root.style.top = safeTop + 'px';
-        S.els.root.style.left = S.settings.side === 'right'
-            ? Math.max(0, vw - size) + 'px'
-            : '0px';
+        S.els.root.dataset.motion = S.settings.motion ? 'on' : 'off';
+        const { x, y, right, bottom } = viewportBounds();
+        const top = S.settings.top ?? Math.round(window.innerHeight * 0.62);
+        S.els.root.style.top = clamp(top, y + 8, Math.max(y + 8, bottom - 3 * size - 8)) + 'px';
+        S.els.root.style.left = (S.settings.side === 'right' ? Math.max(x, right - size) : x) + 'px';
         if (S.els.panel && S.els.panel.classList.contains('is-open')) positionPanel();
     }
 
@@ -1027,7 +1146,7 @@ if (!window.FloatingDock) {
             idleTimer = null;
         }
     }
-    function resetIdleTimer(ms = 3000) {
+    function resetIdleTimer(ms = S.settings.peekSeconds * 1000) {
         clearIdleTimer();
         if (S.settings.tucked) return;
         if (S.els.panel && S.els.panel.classList.contains('is-open')) return;
@@ -1041,6 +1160,7 @@ if (!window.FloatingDock) {
 
     function applyTucked() {
         if (!S.els.root) return;
+        resetMood();
         S.els.root.classList.toggle('is-tucked', !!S.settings.tucked);
         S.els.root.dataset.state = S.settings.tucked ? 'tucked' : (S.els.panel && S.els.panel.classList.contains('is-open') ? 'open' : 'idle');
     }
@@ -1091,6 +1211,7 @@ if (!window.FloatingDock) {
         p.setAttribute('aria-hidden', 'false');
         S.els.ball.setAttribute('aria-expanded', 'true');
         S.els.root.dataset.state = 'open';
+        resetMood();
         positionPanel();
     }
 
@@ -1115,29 +1236,18 @@ if (!window.FloatingDock) {
         const p = S.els.panel;
         if (!p) return;
         const b = S.els.ball.getBoundingClientRect();
-        const width = S.view === 'settings'
-            ? Math.min(300, window.innerWidth - 16)
-            : Math.min(Math.round(clamp(Number(S.settings.size) || 46, 34, 64) * 1.26), window.innerWidth - 16);
+        const { x, y, right, bottom } = viewportBounds();
+        const width = Math.min(S.view === 'settings' ? 300 : Math.round(S.settings.size * 1.26), right - x - 16);
+        const left = S.settings.side === 'right' ? b.right - width : b.left;
         p.style.width = width + 'px';
-        let left, top, maxH;
-        if (b.width === 0 && b.height === 0) {
-            left = S.settings.side === 'right' ? window.innerWidth - width - 12 : 12;
-            top = clamp(Number(S.settings.top) || 120, 12, Math.max(12, window.innerHeight - 200));
-            maxH = Math.max(140, window.innerHeight - top - 12);
-        } else {
-            left = S.settings.side === 'right' ? b.right - width : b.left;
-            left = clamp(left, 8, Math.max(8, window.innerWidth - width - 8));
-            top = b.bottom + 8;
-            maxH = window.innerHeight - top - 12;
-            if (maxH < 140) {
-                // 下方空间不够就往上翻
-                maxH = Math.max(140, b.top - 20);
-                top = Math.max(8, b.top - 8 - maxH);
-            }
-        }
-        p.style.left = Math.round(left) + 'px';
-        p.style.top = Math.round(top) + 'px';
-        p.style.maxHeight = Math.min(maxH, 560) + 'px';
+        p.style.left = clamp(left, x + 8, right - width - 8) + 'px';
+        const above = b.top - y - 16, below = bottom - b.bottom - 16;
+        const up = below < 140 && above > below;
+        const beside = Math.max(above, below) < 90 && right - x > width + b.width + 24;
+        if (beside) p.style.left = (S.settings.side === 'right' ? b.left - width - 8 : b.right + 8) + 'px';
+        p.style.maxHeight = Math.min(560, Math.max(0, beside ? bottom - y - 16 : up ? above : below)) + 'px';
+        p.style.top = (beside ? y + 8 : up ? b.top - 8 - p.offsetHeight : b.bottom + 8) + 'px';
+        p.style.transformOrigin = up ? 'bottom center' : 'top center';
     }
 
     function setView(v) {
@@ -1238,6 +1348,21 @@ if (!window.FloatingDock) {
         tuckRow.append(tuckBtn, swapBtn);
         box.append(tuckRow);
 
+        box.append(checkRow('呼吸、探头眨单眼与拖动动效', S.settings.motion, v => {
+            S.settings.motion = v;
+            applyRootPos();
+            save();
+        }));
+        box.append(checkRow('长按互动', S.settings.reactions, v => {
+            S.settings.reactions = v;
+            resetMood();
+            save();
+        }));
+        box.append(el('small', {}, '探头后长按头顶、脸颊或龙角约半秒。连续长按脸颊会惹她生气。轻点仍可开关列表。'));
+        box.append(sliderRow('探头停留', S.settings.peekSeconds, 1, 15, 1, v => {
+            S.settings.peekSeconds = v;
+            resetIdleTimer();
+        }, v => v + ' 秒'));
         box.append(checkRow('自动发现新的悬浮球', S.settings.autoDiscover, (v) => {
             S.settings.autoDiscover = v;
             renderSettings();
@@ -1336,13 +1461,14 @@ if (!window.FloatingDock) {
         const ball = S.els.ball;
         let pid = null;
         let sx = 0, sy = 0, sl = 0, st = 0, moved = false, ptype = 'mouse';
-        let suppressClick = false;
+        let suppressClick = false, holdTimer, reacted = false;
 
         // 手指比鼠标抖，阈值放宽；否则轻微抖动会被当成拖拽，表现就是「点了没反应」
         const threshold = () => (ptype === 'mouse' ? 6 : 12);
 
         ball.addEventListener('pointerdown', (e) => {
             if (e.pointerType === 'mouse' && e.button !== 0) return;
+            if (pid !== null) return;
             pid = e.pointerId;
             ptype = e.pointerType || 'mouse';
             moved = false;
@@ -1350,6 +1476,16 @@ if (!window.FloatingDock) {
             sx = e.clientX; sy = e.clientY;
             const r = S.els.root.getBoundingClientRect();
             sl = r.left; st = r.top;
+            reacted = false;
+            const x = (sx - sl) / r.width, y = (sy - st) / (3 * r.width);
+            if (S.settings.reactions && S.els.root.dataset.state === 'idle' && y <= .32) {
+                clearIdleTimer();
+                holdTimer = setTimeout(() => {
+                    if (pid === null || moved || !S.settings.reactions || S.els.root.dataset.state !== 'idle') return;
+                    reacted = true;
+                    reactAt(S.settings.side === 'left' ? 1 - x : x, y);
+                }, 420);
+            }
             try { ball.setPointerCapture(pid); } catch (err) { /* ignore */ }
         });
 
@@ -1359,13 +1495,18 @@ if (!window.FloatingDock) {
             const dy = e.clientY - sy;
             if (!moved && Math.hypot(dx, dy) < threshold()) return;
             if (!moved) {
+                clearIdleTimer();
+                clearTimeout(holdTimer);
+                resetMood();
                 moved = true;
                 ball.classList.add('is-dragging');
                 S.els.root.classList.add('is-dragging');
             }
             const size = S.settings.size;
-            const left = clamp(sl + dx, 8, window.innerWidth - size - 8);
-            const top = clamp(st + dy, 8, window.innerHeight - 3 * size - 8);
+            const { x, y, right, bottom } = viewportBounds();
+            ball.style.setProperty('--fd-lean', clamp(dx / 12, -5, 5) + 'deg');
+            const left = clamp(sl + dx, x, right - size);
+            const top = clamp(st + dy, y + 8, Math.max(y + 8, bottom - 3 * size - 8));
             S.els.root.style.left = Math.round(left) + 'px';
             S.els.root.style.top = Math.round(top) + 'px';
             if (S.els.panel.classList.contains('is-open')) closePanel();
@@ -1375,16 +1516,28 @@ if (!window.FloatingDock) {
         const finish = (e, cancelled) => {
             if (pid === null) return;
             if (e && e.pointerId !== undefined && e.pointerId !== pid) return;
+            clearTimeout(holdTimer);
             const wasMoved = moved;
             try { ball.releasePointerCapture(pid); } catch (err) { /* ignore */ }
             pid = null;
             ball.classList.remove('is-dragging');
             S.els.root.classList.remove('is-dragging');
             if (wasMoved) {
-                if (!cancelled) snapToEdge();
+                resetMood();
+                if (!cancelled) {
+                    const before = S.els.root.getBoundingClientRect().left;
+                    snapToEdge();
+                    const shift = before - S.els.root.getBoundingClientRect().left;
+                    if (S.settings.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                        S.els.root.animate?.([{translate: shift + 'px 0'}, {translate:'0px 0'}],
+                            {duration:240, easing:'cubic-bezier(.2,.8,.32,1.06)'});
+                    }
+                }
                 else applyRootPos();
                 resetIdleTimer();
-            } else if (!cancelled) {
+            } else if (cancelled || reacted) {
+                resetIdleTimer();
+            } else {
                 onBallTap();
             }
             suppressClick = true;
@@ -1392,6 +1545,7 @@ if (!window.FloatingDock) {
         };
 
         ball.addEventListener('pointerup', (e) => finish(e, false));
+        ball.addEventListener('lostpointercapture', e => finish(e, true));
         ball.addEventListener('pointercancel', (e) => finish(e, true));
         ball.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -1415,7 +1569,8 @@ if (!window.FloatingDock) {
     function snapToEdge() {
         const r = S.els.root.getBoundingClientRect();
         const size = S.settings.size;
-        const side = (r.left + size / 2) < window.innerWidth / 2 ? 'left' : 'right';
+        const {x, right} = viewportBounds();
+        const side = (r.left + size / 2) < (x + right) / 2 ? 'left' : 'right';
         S.settings.side = side;
         S.settings.top = Math.round(clamp(r.top, 8, Math.max(8, window.innerHeight - 3 * size - 8)));
         applyRootPos();
@@ -1615,6 +1770,7 @@ if (!window.FloatingDock) {
     }
 
     function applyEnabled() {
+        resetMood();
         if (S.settings.enabled) {
             if (S.els.root) S.els.root.style.display = '';
             applyAll();
@@ -1667,6 +1823,8 @@ if (!window.FloatingDock) {
             S.timers.push(setInterval(() => { if (!document.hidden) tick(); }, 6000));
             S.timers.push(setInterval(() => { if (!document.hidden && S.settings.autoDiscover) scanDeep(false); }, 45000));
             document.addEventListener('visibilitychange', () => {
+                S.els.root.dataset.paused = String(document.hidden);
+                resetMood();
                 if (!document.hidden) scheduleScan();
             });
 
@@ -1678,8 +1836,7 @@ if (!window.FloatingDock) {
             const sigCapOpt = ac ? { capture: true, signal: ac.signal } : true;
 
             const onViewport = () => {
-                applyRootPos();
-                if (S.els.panel && S.els.panel.classList.contains('is-open')) positionPanel();
+                if (!S.els.root.classList.contains("is-dragging")) applyRootPos();
             };
             window.addEventListener('resize', onViewport, sigOpt);
             window.addEventListener('orientationchange', () => setTimeout(onViewport, 250), sigOpt);
