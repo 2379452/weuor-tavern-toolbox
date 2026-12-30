@@ -55,6 +55,16 @@ if (!window.FloatingDock) {
     /* The near eye ends at 56% of the artwork. */
     transform: translateX(42%);
 }
+/* Three brief blinks at uneven intervals. Only the eyelids move. */
+@media (prefers-reduced-motion: no-preference) {
+    #fd-root.is-tucked[data-state="tucked"]:not(.is-dragging) #fd-ball .fd-lids {
+        animation: fd-idle-blink 18s linear infinite;
+    }
+}
+@keyframes fd-idle-blink {
+    0%, 22%, 23%, 49%, 50%, 89%, 90%, 100% { opacity: 0; }
+    22.25%, 22.7%, 49.25%, 49.7%, 89.25%, 89.7% { opacity: 1; }
+}
 #fd-root.fd-blink #fd-ball .fd-lids { animation: fd-blink 165ms ease-in-out 460ms; }
 @keyframes fd-blink {
     0%,100% { opacity: 0; }

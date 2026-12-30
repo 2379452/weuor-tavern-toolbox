@@ -25,3 +25,7 @@ ctx.onBallTap();
 ctx.onBallTap();
 assert.equal(opens,1);
 console.log('Click-only peek, idle return and second tap passed');
+const blink = source.match(/@keyframes fd-idle-blink\s*\{([\s\S]*?)\n\}/);
+assert(blink && blink[1].includes('opacity: 1'));
+assert.doesNotMatch(blink[1], /transform|translate|left:|right:/);
+assert.match(source, /is-tucked\[data-state="tucked"\][^{}]*\.fd-lids\s*\{\s*animation: fd-idle-blink/);
