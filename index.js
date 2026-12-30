@@ -2,7 +2,7 @@ const modules = [
     ['tavern-optimize-helper', '优化助手', '设置'],
     ['variable-quick-edit', '变量速改', '编辑', () => window.__VQE__.panel.open()],
     ['button-layout', '按钮排版台', '排版', () => window.ButtonLayout.open()],
-    ['floating-dock', '悬浮收纳盒', '设置'],
+    ['floating-dock', '收纳盒与小龙娘', '设置'],
     ['preset-stitcher', '预设缝合台', '缝合', () => window.__PST_STITCHER_V1__.open()],
     ['destiny-opening', '命定开局生成器', '开局', () => window.DestinyOpening.open()],
 ];
@@ -181,7 +181,7 @@ function start() {
             }
             const startTime = performance.now();
             const path = id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
-            import(path).then(module => {
+            import(['floating-dock', 'button-layout'].includes(id) ? path + '?v=0.1.20' : path).then(module => {
                 window.__weuorStats.record(name + '入口加载', startTime);
                 showSettings = module.showSettings;
                 ready = true;

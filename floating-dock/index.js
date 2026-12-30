@@ -1,11 +1,16 @@
-// 悬浮收纳盒 · 工具箱模块
+// 收纳盒 · 工具箱模块
 if (!window.FloatingDock) {
 (function () {
     if (!document.getElementById('fd-style')) {
         var style = document.createElement('style');
         style.id = 'fd-style';
-        style.textContent = `/* 悬浮收纳盒 · style.css\n * 一个可贴边隐藏的球 + 从球下方「向下延伸」的竖向小抽屉（再往下是它自己的设置页）\n * 自带配色，不依赖主题变量（某些手机主题下 --SmartThemeBlurTintColor 是透明的）\n */\n\n/* ---------- 被收纳的对象 ---------- */\n.fd-adopted {\n    visibility: hidden !important;\n    pointer-events: none !important;\n}\n\n/* ---------- 根 ---------- */\n#fd-ball .fd-ball-badge, #fd-ball .fd-ball-dot { display: none !important; } #fd-ball .fd-ball-badge, #fd-ball .fd-ball-dot { display: none !important; }
-#fd-root {\n    --fd-size: 46px;\n    --fd-opacity: 1;\n    --fd-panel: rgba(18, 20, 30, 0.96);\n    --fd-panel-2: rgba(255, 255, 255, 0.08);\n    --fd-text: #edeff7;\n    --fd-muted: rgba(237, 239, 247, 0.55);\n    --fd-line: rgba(255, 255, 255, 0.14);\n    --fd-accent: #7aa2ff;\n    --fd-accent-ink: #0a1020;\n    --fd-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);\n    position: fixed;\n    left: 0;\n    top: 0;\n    width: var(--fd-size);\n    height: calc(var(--fd-size) * 3);\n    z-index: 12000;\n    font-family: inherit;\n    color: var(--fd-text);\n    -webkit-tap-highlight-color: transparent;\n}\n\n#fd-root[data-picking=\"1\"] .fd-ball {\n    box-shadow: 0 0 0 2px var(--fd-accent), var(--fd-shadow);\n}\n\n/* 小龙娘贴边探头。只移动图像，触控区域保持不变。 */
+        style.textContent = `/* 收纳盒 · style.css\n * 一个可贴边隐藏的球 + 从球下方「向下延伸」的竖向小抽屉（再往下是它自己的设置页）\n * 自带配色，不依赖主题变量（某些手机主题下 --SmartThemeBlurTintColor 是透明的）\n */\n\n/* ---------- 被收纳的对象 ---------- */\n.fd-adopted {\n    visibility: hidden !important;\n    pointer-events: none !important;\n}\n\n/* ---------- 根 ---------- */\n#fd-ball .fd-ball-badge, #fd-ball .fd-ball-dot { display: none !important; } #fd-ball .fd-ball-badge, #fd-ball .fd-ball-dot { display: none !important; }
+#fd-panel, #fd-root {\n    --fd-size: 46px;\n    --fd-opacity: 1;\n    --fd-panel: rgba(18, 20, 30, 0.96);\n    --fd-panel-2: rgba(255, 255, 255, 0.08);\n    --fd-text: #edeff7;\n    --fd-muted: rgba(237, 239, 247, 0.55);\n    --fd-line: rgba(255, 255, 255, 0.14);\n    --fd-accent: #7aa2ff;\n    --fd-accent-ink: #0a1020;\n    --fd-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);\n}
+#fd-qr[hidden] { display:none!important }
+#fd-qr.active { outline:2px solid #7aa2ff }
+#fd-panel { z-index:12001; }
+#fd-root {
+    position: fixed;\n    left: 0;\n    top: 0;\n    width: var(--fd-size);\n    height: calc(var(--fd-size) * 3);\n    z-index: 12000;\n    font-family: inherit;\n    color: var(--fd-text);\n    -webkit-tap-highlight-color: transparent;\n}\n\n#fd-root[data-picking=\"1\"] .fd-ball {\n    box-shadow: 0 0 0 2px var(--fd-accent), var(--fd-shadow);\n}\n\n/* 小龙娘贴边探头。只移动图像，触控区域保持不变。 */
 #fd-ball.fd-ball {
     position: relative;
     display: grid;
@@ -246,7 +251,7 @@ if (!window.FloatingDock) {
     }
 })();
 
-/* 悬浮收纳盒 Floating Dock v1.6.9 · for SillyTavern / TauriTavern
+/* 收纳盒 Floating Dock v1.7.0 · for SillyTavern / TauriTavern
  * 一个能贴边隐藏的球：点一下向下伸出被收纳的悬浮球，最底下是它自己的设置。
  * 设计原则：不碰别人的代码，只做「隐藏 + 代理点击」。
  */
@@ -263,7 +268,7 @@ if (!window.FloatingDock) {
     window.__fdLoaded = true;
 
     const EXT_ID = 'floating-dock';
-    const VERSION = '1.6.10';
+    const VERSION = '1.7.0';
     const ADOPT_CLASS = 'fd-adopted';
 
     const DEFAULTS = {
@@ -273,7 +278,7 @@ if (!window.FloatingDock) {
         size: 46,
         opacity: 1,           // 0.2 ~ 1
         tucked: true,        // 是否贴边隐藏
-        hidden: false,        // 是否隐藏悬浮球
+        hidden: false,        // 是否隐藏小龙娘
         zIndex: 12000,
         autoDiscover: true,
         autoCollapse: true,   // 唤醒后自动收起
@@ -711,7 +716,7 @@ if (!window.FloatingDock) {
     function applyHide(it) {
         if (!it.hidden) return;
         const node = resolveTarget(it);
-        if (!node) return;
+        if (!node || node.closest?.("#fd-root, #fd-panel, #fd-qr")) return;
         ensureAdoptStyle(node);
         node.classList.add(ADOPT_CLASS);
         node.setAttribute('data-fd-item', it.id);
@@ -876,7 +881,7 @@ if (!window.FloatingDock) {
     /* ============================ 自动发现 ============================ */
 
     const EXCLUDE_SEL = [
-        '#fd-root', '#chat', '#send_form', '#form_sheld', '#top-bar', '#top-settings-holder',
+        '#fd-root', '#fd-panel', '#fd-qr', '#chat', '#send_form', '#form_sheld', '#top-bar', '#top-settings-holder',
         '#character_popup', '#dialogue_popup', '#right-nav-panel', '#left-nav-panel',
         '#user-settings-block', '#extensions_settings', '#extensions_settings2',
         '#world_popup', '#options', '.drawer-content', '.mes', '.toast', '.toast-container',
@@ -887,7 +892,7 @@ if (!window.FloatingDock) {
         while (cur && cur.nodeType === 1) {
             try {
                 if (cur.closest(EXCLUDE_SEL)) return true;
-                if (cur.closest('#fd-root')) return true;
+                if (cur.closest('#fd-root, #fd-panel, #fd-qr')) return true;
             } catch (e) { /* ignore */ }
             const rn = typeof cur.getRootNode === 'function' ? cur.getRootNode() : null;
             cur = (rn && rn.nodeType === 11 && rn.host) ? rn.host : null;
@@ -897,7 +902,7 @@ if (!window.FloatingDock) {
 
     function isFloating(node) {
         if (!node || !node.isConnected) return false;
-        if (node.closest('#fd-root')) return false;
+        if (node.closest('#fd-root, #fd-panel, #fd-qr')) return false;
         let cs;
         try { cs = getComputedStyle(node); } catch (e) { return false; }
         if (!cs) return false;
@@ -1093,11 +1098,9 @@ if (!window.FloatingDock) {
             id: 'fd-ball',
             class: 'fd-ball',
             type: 'button',
-            'aria-expanded': 'false',
-            'aria-controls': 'fd-panel',
-            title: '收纳盒',
+            title: '小龙娘',
+            'aria-label': '小龙娘 · 探头或收回',
         });
-        ball.setAttribute('aria-label', '小龙娘 · 收纳盒');
         const peek = el('span', { class: 'fd-peek', 'aria-hidden': 'true' });
         const dragon = el('img', { class: 'fd-dragon', alt: '', draggable: 'false' });
         dragon.onerror = () => { peek.textContent = '🐲'; };
@@ -1156,7 +1159,7 @@ if (!window.FloatingDock) {
         peek.append(face);
         ball.append(peek);
 
-        const panel = el('div', { id: 'fd-panel', class: 'fd-panel', role: 'dialog', 'aria-label': '悬浮收纳盒' });
+        const panel = el('div', { id: 'fd-panel', class: 'fd-panel', role: 'dialog', 'aria-label': '收纳盒' });
         const viewList = el('div', { class: 'fd-view fd-view-list', id: 'fd-view-list' });
         const viewSettings = el('div', { class: 'fd-view fd-view-settings', id: 'fd-view-settings', hidden: true });
         panel.append(viewList, viewSettings);
@@ -1201,7 +1204,8 @@ if (!window.FloatingDock) {
         atlas.src = window.__weuorDockLiftArt || dockLiftArt;
         const track = el('span', {class:'fd-tail-track','aria-hidden':'true'});
         track.append(edgeTail);
-        root.append(track, ball, lift, kickCanvas, panel, notice);
+        root.append(track, ball, lift, kickCanvas, notice);
+        document.body.append(panel);
         S.els.lift = lift;
         S.els.kickCanvas=kickCanvas;
         document.body.append(root);
@@ -1288,10 +1292,9 @@ if (!window.FloatingDock) {
     function resetIdleTimer(ms = S.settings.peekSeconds * 1000) {
         clearIdleTimer();
         if (S.settings.tucked) return;
-        if (S.els.panel && S.els.panel.classList.contains('is-open')) return;
-        if (S.picking || (S.els.root && S.els.root.classList.contains('is-dragging'))) return;
+        if (S.els.root?.classList.contains('is-dragging')) return;
         idleTimer = setTimeout(() => {
-            if (!S.settings.tucked && (!S.els.panel || !S.els.panel.classList.contains('is-open'))) {
+            if (!S.settings.tucked) {
                 tuck();
             }
         }, ms);
@@ -1301,56 +1304,63 @@ if (!window.FloatingDock) {
         if (!S.els.root) return;
         resetMood();
         S.els.root.classList.toggle('is-tucked', !!S.settings.tucked);
-        S.els.root.dataset.state = S.settings.tucked ? 'tucked' : (S.els.panel && S.els.panel.classList.contains('is-open') ? 'open' : 'idle');
+        S.els.root.dataset.state = S.settings.tucked ? 'tucked' : 'idle';
     }
 
     function tuck() {
         S.els.root.classList.remove('fd-blink');
         S.settings.tucked = true;
         applyTucked();
-        closePanel();
+
         save();
-        renderPanel();
+
     }
 
     function untuck() {
         S.settings.tucked = false;
         applyTucked();
         save();
-        renderPanel();
+
         resetIdleTimer();
     }
 
-    function updateBadge() {
-        return;
-        // 已取消左上角黄点与右上角数字
-        if (S.els.ball) S.els.ball.classList.remove("has-new");
-        return;
+    function updateBadge() {} // Keep legacy API hooks silent.
 
-        return;
-
-        return; // 取消左上角黄点与右上角数字
-
-        if (!S.els.badge) return;
-        const n = S.items.length;
-        S.els.badge.textContent = String(n);
-        S.els.badge.classList.toggle('is-empty', n === 0);
-        if (S.els.ball) S.els.ball.classList.toggle('has-new', S.discovered.length > 0);
+    function installShortcut() {
+        const button = S.els.shortcut = el('button', {
+            id:'fd-qr', type:'button', class:'qr--button menu_button interactable',
+            'aria-controls':'fd-panel', 'aria-expanded':'false', title:'收纳盒'
+        }, '收纳盒');
+        button.addEventListener('click', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            togglePanel();
+        });
+        function mount() {
+            const bar = document.getElementById('qr--bar');
+            const host = bar?.querySelector('.qr--buttons') || bar;
+            if (host && !host.contains(button)) host.append(button);
+            if (S.els.panel.classList.contains('is-open')) positionPanel();
+        }
+        mount();
+        new MutationObserver(records => {
+            if (!button.isConnected || records.some(r => r.target.id === 'qr--bar')) {
+                if (document.getElementById('qr--bar')) mount();
+            }
+        }).observe(document.body, {childList:true, subtree:true});
     }
 
     /* ---------- 面板开合 ---------- */
 
     function openPanel() {
         if (!S.els.panel) return;
-        clearIdleTimer();
+
         S.view = 'list';
         const p = S.els.panel;
         renderPanel();
         p.classList.add('is-open');
         p.setAttribute('aria-hidden', 'false');
-        S.els.ball.setAttribute('aria-expanded', 'true');
-        S.els.root.dataset.state = 'open';
-        resetMood();
+        S.els.shortcut?.setAttribute('aria-expanded', 'true');
         positionPanel();
     }
 
@@ -1359,10 +1369,8 @@ if (!window.FloatingDock) {
         S.view = 'list';
         S.els.panel.classList.remove('is-open');
         S.els.panel.setAttribute('aria-hidden', 'true');
-        S.els.ball.setAttribute('aria-expanded', 'false');
-        S.els.root.dataset.state = S.settings.tucked ? 'tucked' : 'idle';
-        setPicking(false);
-        resetIdleTimer();
+        S.els.shortcut?.setAttribute('aria-expanded', 'false');
+        if (S.picking) setPicking(false);
     }
 
     function togglePanel() {
@@ -1370,24 +1378,23 @@ if (!window.FloatingDock) {
         if (S.els.panel.classList.contains('is-open')) closePanel(); else openPanel();
     }
 
-    // 面板从球下方「向下延伸」
     function positionPanel() {
         const p = S.els.panel;
-        if (!p) return;
-        const b = S.els.ball.getBoundingClientRect();
-        const { x, y, right, bottom } = viewportBounds();
-        const width = Math.min(S.view === 'settings' ? 300 : Math.round(S.settings.size * 1.26), right - x - 16);
-        const left = S.settings.side === 'right' ? b.right - width : b.left;
-        p.style.width = width + 'px';
-        p.style.left = clamp(left, x + 8, right - width - 8) + 'px';
-        const above = b.top - y - 16, below = bottom - b.bottom - 16;
-        const up = below < 140 && above > below;
-        const beside = Math.max(above, below) < 90 && right - x > width + b.width + 24;
-        if (beside) p.style.left = (S.settings.side === 'right' ? b.left - width - 8 : b.right + 8) + 'px';
-        p.style.maxHeight = Math.min(560, Math.max(0, beside ? bottom - y - 16 : up ? above : below)) + 'px';
-        p.style.top = (beside ? y + 8 : up ? b.top - 8 - p.offsetHeight : b.bottom + 8) + 'px';
+        const {x,y,right,bottom} = viewportBounds();
+        const b = S.els.shortcut?.getBoundingClientRect();
+        const anchor = b?.width && b.bottom > y && b.top < bottom;
+        const width = Math.min(S.view === 'settings' ? 300 : 62, right-x-16);
+        const center = anchor ? b.left+b.width/2 : (x+right)/2;
+        const above = anchor ? b.top-y-16 : bottom-y-16;
+        const below = anchor ? bottom-b.bottom-16 : 0;
+        const up = above >= below;
+        p.style.width = width+'px';
+        p.style.left = clamp(center-width/2,x+8,right-width-8)+'px';
+        p.style.maxHeight = Math.min(560,Math.max(above,below))+'px';
+        p.style.top = (up ? (anchor ? b.top : bottom)-8-p.offsetHeight : b.bottom+8)+'px';
         p.style.transformOrigin = up ? 'bottom center' : 'top center';
     }
+
 
     function setView(v) {
         S.view = v === 'settings' ? 'settings' : 'list';
@@ -1468,6 +1475,8 @@ if (!window.FloatingDock) {
         head.append(el('span', { class: 'fd-set-title' }, '收纳设置'), el('small', { class: 'fd-set-ver' }, 'v' + VERSION));
         box.append(head);
 
+        if (embedded) {
+            box.append(el('div', {class:'fd-set-section'}, '小龙娘'));
         // 贴边隐藏与方向
         const tuckRow = el('div', { class: 'fd-set-row' });
         const tuckBtn = el('button', { class: 'fd-set-btn', type: 'button' }, S.settings.tucked ? '从侧边取出' : '贴边隐藏');
@@ -1505,11 +1514,13 @@ if (!window.FloatingDock) {
             resetMood();
             save();
         }));
-        box.append(el('small', {}, '探出后或抽屉打开时，长按头顶、脸颊或龙角约半秒。连续长按脸颊会惹她生气。轻点仍可开关列表。'));
+        box.append(el('small', {}, '探出后，长按头顶、脸颊或龙角约半秒。连续长按脸颊会惹她生气。轻点可收回。'));
         box.append(sliderRow('探头停留', S.settings.peekSeconds, 1, 15, 1, v => {
             S.settings.peekSeconds = v;
             resetIdleTimer();
         }, v => v + ' 秒'));
+        }
+        box.append(el('div', {class:'fd-set-section'}, '收纳盒'));
         box.append(checkRow('自动发现新的悬浮球', S.settings.autoDiscover, (v) => {
             S.settings.autoDiscover = v;
             renderSettings();
@@ -1642,7 +1653,7 @@ if (!window.FloatingDock) {
     const footSwingTarget=(dx,dt)=>clamp(-dx/Math.max(12,dt)*20,-14,14);
     function startKick() {
         const root=S.els.root,target=S.els.kickCanvas;
-        if (!target || !S.settings.motion || document.hidden || S.settings.hidden || !S.settings.enabled || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (!target || !S.settings.motion || document.hidden || S.settings.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const side=root.dataset.liftSide || S.settings.side;
         let rig=S.els.kickRigs?.[side];
         if (!rig && S.els.kickSources?.[side]) {
@@ -1660,7 +1671,7 @@ if (!window.FloatingDock) {
     function advanceFootSwing(now) {
         const root=S.els.root,m=S.footMotion;
         S.kickFrame=null;
-        if(!m || !root.classList.contains('is-dragging') || !root.classList.contains('kick-ready') || document.hidden || S.settings.hidden || !S.settings.enabled || !S.settings.motion || matchMedia('(prefers-reduced-motion: reduce)').matches){stopKick();return;}
+        if(!m || !root.classList.contains('is-dragging') || !root.classList.contains('kick-ready') || document.hidden || S.settings.hidden || !S.settings.motion || matchMedia('(prefers-reduced-motion: reduce)').matches){stopKick();return;}
         const age=Math.max(0,now-m.inputAt);
         const wanted=m.target*Math.exp(-Math.max(0,age-55)/95);
         const dt=Math.min(65,Math.max(0,now-m.last));m.last=now;
@@ -1686,7 +1697,7 @@ if (!window.FloatingDock) {
         let pid = null;
         let sx = 0, sy = 0, sl = 0, st = 0, moved = false, ptype = 'mouse';
         const holdMs = 420;
-        const canReact = () => S.settings.reactions && !S.picking &&
+        const canReact = () => S.settings.reactions &&
             ['idle', 'open'].includes(S.els.root.dataset.state);
         let pressedAt, holdTimer, reacted = false;
         let lastX = 0, settle, lastMoveTime = 0;
@@ -1761,7 +1772,7 @@ if (!window.FloatingDock) {
             lastMoveTime=now; lastX = e.clientX;
             clearTimeout(settle);
             settle = setTimeout(()=>art.setProperty('--lift-angle','0deg'),95);
-            if (S.els.panel.classList.contains('is-open')) closePanel();
+
         });
 
         // 开合挂在 pointerup：iOS Safari 在 pointer capture 之后可能不派发 click
@@ -1816,7 +1827,7 @@ if (!window.FloatingDock) {
             S.els.root.classList.add('fd-blink');
             return;
         }
-        togglePanel();
+        tuck();
     }
 
     function snapToEdge() {
@@ -1835,7 +1846,7 @@ if (!window.FloatingDock) {
     function setPicking(on) {
         S.picking = !!on;
         document.body.classList.toggle('fd-picking', S.picking);
-        if (S.els.root) S.els.root.dataset.picking = S.picking ? '1' : '0';
+        S.els.shortcut?.classList.toggle('active', S.picking);
         renderSettings();
     }
 
@@ -1845,6 +1856,7 @@ if (!window.FloatingDock) {
         const t = (path && path.length ? path[0] : null) || e.target;
         if (t?.closest?.('#weuor-toolbox')) return;
         if (!t || (S.els.root && (S.els.root === t || (path ? path.includes(S.els.root) : S.els.root.contains(t))))) return;
+        if (t?.closest?.('#fd-panel, #fd-qr')) return;
         e.preventDefault();
         e.stopPropagation();
         const node = (t.nodeType === 1) ? t : t.parentElement;
@@ -1871,7 +1883,7 @@ if (!window.FloatingDock) {
         const drawer = el('div', { class: 'inline-drawer' });
 
         const header = el('div', { class: 'inline-drawer-toggle inline-drawer-header' });
-        const titleB = el('b', {}, '悬浮收纳盒');
+        const titleB = el('b', {}, '收纳盒');
         titleB.append(el('small', { style: 'opacity: 0.6; font-weight: normal; margin-left: 6px;' }, 'v' + VERSION));
         const icon = el('div', {
             class: 'inline-drawer-icon fa-solid fa-circle-chevron-down down interactable',
@@ -1893,7 +1905,7 @@ if (!window.FloatingDock) {
             applyEnabled();
             save();
         });
-        enabledRow.append(enabled, el('span', {}, '启用悬浮收纳盒'));
+        enabledRow.append(enabled, el('span', {}, '启用收纳盒'));
 
         const hiddenRow = el('label', { class: 'checkbox_label flex-container', style: 'cursor: pointer;' });
         const hiddenInput = el('input', { type: 'checkbox', id: 'fd_ext_hidden' });
@@ -1903,7 +1915,7 @@ if (!window.FloatingDock) {
             applyHidden();
             save();
         });
-        hiddenRow.append(hiddenInput, el('span', {}, '隐藏悬浮球'));
+        hiddenRow.append(hiddenInput, el('span', {}, '隐藏小龙娘'));
 
         switchRow.append(enabledRow, hiddenRow);
         content.append(switchRow);
@@ -1911,7 +1923,7 @@ if (!window.FloatingDock) {
         // 2. 透明度与球大小调节滑块
         const curOpacity = clamp(Number(S.settings.opacity) || 0.2, 0.2, 1);
         const opacityRow = el('div', { class: 'flex-container alignItemsCenter', style: 'margin-top: 10px; gap: 8px;' });
-        const opacityLabel = el('span', { style: 'font-size: 13px; min-width: 52px;' }, '透明度');
+        const opacityLabel = el('span', { style: 'font-size: 13px; min-width: 52px;' }, '龙娘透明度');
         const opacityInput = el('input', {
             type: 'range',
             id: 'fd_ext_opacity',
@@ -1938,7 +1950,7 @@ if (!window.FloatingDock) {
 
         const curSize = clamp(Number(S.settings.size) || 46, 34, 64);
         const sizeRow = el('div', { class: 'flex-container alignItemsCenter', style: 'margin-top: 8px; gap: 8px;' });
-        const sizeLabel = el('span', { style: 'font-size: 13px; min-width: 52px;' }, '图标大小');
+        const sizeLabel = el('span', { style: 'font-size: 13px; min-width: 52px;' }, '龙娘大小');
         const sizeInput = el('input', {
             type: 'range',
             id: 'fd_ext_size',
@@ -1985,7 +1997,7 @@ if (!window.FloatingDock) {
         content.append(btns);
 
         // 4. 说明文字
-        const note = el('p', { class: 'notes', style: 'margin-top: 8px; font-size: 12px; opacity: 0.7;' }, '提示：贴边时点一下小龙娘让她探出，再点一下打开收纳列表。拖到屏幕另一侧可换边。');
+        const note = el('p', { class: 'notes', style: 'margin-top: 8px; font-size: 12px; opacity: 0.7;' }, '提示：贴边时点一下小龙娘让她探出，再点一下收回。收纳盒在快捷回复栏。拖到屏幕另一侧可换边。');
         content.append(note, dialogueEditor());
 
         if (embeddedHost) {
@@ -2014,7 +2026,7 @@ if (!window.FloatingDock) {
                 role: 'button',
                 tabindex: '0'
             });
-            item.innerHTML = '<span class="fa-solid fa-box-archive" style="width: 20px; text-align: center;"></span><span>悬浮收纳盒</span>';
+            item.innerHTML = '<span class="fa-solid fa-box-archive" style="width: 20px; text-align: center;"></span><span>收纳盒</span>';
             item.addEventListener('click', () => {
                 togglePanel();
             });
@@ -2023,15 +2035,13 @@ if (!window.FloatingDock) {
     }
 
     function applyEnabled() {
-        if (!S.settings.enabled) { clearGeneration(); stopKick(); }
-        resetMood();
+        S.els.shortcut.hidden = !S.settings.enabled;
         if (S.settings.enabled) {
-            if (S.els.root) S.els.root.style.display = '';
             applyAll();
             scanDeep(true);
         } else {
             closePanel();
-            if (S.els.root) S.els.root.style.display = 'none';
+
             releaseAll();
         }
     }
@@ -2174,7 +2184,7 @@ if (!window.FloatingDock) {
         listen(ev.GENERATION_AFTER_COMMANDS ? 'GENERATION_AFTER_COMMANDS' : 'GENERATION_STARTED',
             (type, opts, dryRun) => {
                 if (dryRun || type === 'quiet' || type === 'impersonate' || opts?.quiet_prompt ||
-                    !S.settings.generationHints || !S.settings.enabled || S.settings.hidden) return;
+                    !S.settings.generationHints || S.settings.hidden) return;
                 clearGeneration();
                 generation = { received: false, ending: false };
                 showNotice('busy');
@@ -2236,9 +2246,9 @@ if (!window.FloatingDock) {
             buildUI();
             mountSettings();
             S.ready = true;
-            if (!S.settings.enabled) {
-                S.els.root.style.display = 'none';
-            }
+            installShortcut();
+            if (window.ResizeObserver) new ResizeObserver(() => { if (S.els.panel.classList.contains('is-open')) positionPanel(); }).observe(S.els.panel);
+            S.els.shortcut.hidden = !S.settings.enabled;
             startObserver();
             scanDeep(true);
             if (S.settings.enabled) applyAll();
@@ -2277,7 +2287,7 @@ if (!window.FloatingDock) {
             // 点空白处收起
             document.addEventListener('pointerdown', (e) => {
                 if (!S.els.panel || !S.els.panel.classList.contains('is-open')) return;
-                if (S.els.root.contains(e.target)) return;
+        if (S.els.root.contains(e.target) || e.target.closest?.('#fd-panel, #fd-qr')) return;
                 if (e.target.closest?.("#weuor-dock, [aria-controls=weuor-dock]")) return;
                 if (S.picking) return;
                 closePanel();
@@ -2290,10 +2300,7 @@ if (!window.FloatingDock) {
                 S.els.root.addEventListener('touchstart', () => clearIdleTimer(), { passive: true });
                 S.els.root.addEventListener('touchend', () => resetIdleTimer(), { passive: true });
             }
-            if (S.els.panel) {
-                S.els.panel.addEventListener('mouseenter', () => clearIdleTimer());
-                S.els.panel.addEventListener('mouseleave', () => resetIdleTimer());
-            }
+
 
             S.timers.push(setTimeout(() => scanDeep(true), 2500));
             S.timers.push(setTimeout(() => scanDeep(true), 6000));
@@ -2339,7 +2346,7 @@ if (!window.FloatingDock) {
         async expand() {
             await API.ready;
             if (!S.settings.enabled) API.toggle(true);
-            if (S.settings.tucked) untuck();
+
             openPanel();
         },
         register(def) {
@@ -2393,7 +2400,7 @@ if (!window.FloatingDock) {
                 save();
                 applyEnabled();
             } else {
-                if (S.settings.tucked) untuck();
+
                 togglePanel();
             }
         },

@@ -340,6 +340,7 @@
   /* ============================== 悬浮球 ============================== */
 
   const BALL_EXCLUDE_SEL = [
+    '#fd-root', '#fd-panel',
     '#bl-panel',
     '.bl-panel',
     '#chat',
