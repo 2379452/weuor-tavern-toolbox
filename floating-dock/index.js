@@ -5,13 +5,13 @@ if (!window.FloatingDock) {
         var style = document.createElement('style');
         style.id = 'fd-style';
         style.textContent = `/* 悬浮收纳盒 · style.css\n * 一个可贴边隐藏的球 + 从球下方「向下延伸」的竖向小抽屉（再往下是它自己的设置页）\n * 自带配色，不依赖主题变量（某些手机主题下 --SmartThemeBlurTintColor 是透明的）\n */\n\n/* ---------- 被收纳的对象 ---------- */\n.fd-adopted {\n    visibility: hidden !important;\n    pointer-events: none !important;\n}\n\n/* ---------- 根 ---------- */\n#fd-ball .fd-ball-badge, #fd-ball .fd-ball-dot { display: none !important; } #fd-ball .fd-ball-badge, #fd-ball .fd-ball-dot { display: none !important; }
-#fd-root {\n    --fd-size: 46px;\n    --fd-opacity: 1;\n    --fd-panel: rgba(18, 20, 30, 0.96);\n    --fd-panel-2: rgba(255, 255, 255, 0.08);\n    --fd-text: #edeff7;\n    --fd-muted: rgba(237, 239, 247, 0.55);\n    --fd-line: rgba(255, 255, 255, 0.14);\n    --fd-accent: #7aa2ff;\n    --fd-accent-ink: #0a1020;\n    --fd-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);\n    position: fixed;\n    left: 0;\n    top: 0;\n    width: var(--fd-size);\n    height: var(--fd-size);\n    z-index: 12000;\n    font-family: inherit;\n    color: var(--fd-text);\n    -webkit-tap-highlight-color: transparent;\n}\n\n#fd-root[data-picking=\"1\"] .fd-ball {\n    box-shadow: 0 0 0 2px var(--fd-accent), var(--fd-shadow);\n}\n\n/* 小龙娘贴边探头。只移动图像，触控区域保持不变。 */
+#fd-root {\n    --fd-size: 46px;\n    --fd-opacity: 1;\n    --fd-panel: rgba(18, 20, 30, 0.96);\n    --fd-panel-2: rgba(255, 255, 255, 0.08);\n    --fd-text: #edeff7;\n    --fd-muted: rgba(237, 239, 247, 0.55);\n    --fd-line: rgba(255, 255, 255, 0.14);\n    --fd-accent: #7aa2ff;\n    --fd-accent-ink: #0a1020;\n    --fd-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);\n    position: fixed;\n    left: 0;\n    top: 0;\n    width: var(--fd-size);\n    height: calc(var(--fd-size) * 3);\n    z-index: 12000;\n    font-family: inherit;\n    color: var(--fd-text);\n    -webkit-tap-highlight-color: transparent;\n}\n\n#fd-root[data-picking=\"1\"] .fd-ball {\n    box-shadow: 0 0 0 2px var(--fd-accent), var(--fd-shadow);\n}\n\n/* 小龙娘贴边探头。只移动图像，触控区域保持不变。 */
 #fd-ball.fd-ball {
     position: relative;
     display: grid;
     place-items: center;
     width: var(--fd-size);
-    height: var(--fd-size);
+    height: calc(var(--fd-size) * 3);
     padding: 0;
     margin: 0;
     border: 0;
@@ -53,33 +53,8 @@ if (!window.FloatingDock) {
 }
 #fd-ball .fd-lids { opacity: 0; }
 #fd-root.is-tucked[data-state="tucked"] #fd-ball .fd-face {
-    /* The near eye ends at 56% of the artwork. */
-    transform: translateX(42%);
-}
-/* Reuse the two hands painted on dragon.webp. Keep them outside the
-   moving face but inside the mirrored wrapper, anchored to the edge. */
-#fd-ball .fd-grip {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    max-width: none;
-    opacity: 0;
-    pointer-events: none;
-}
-#fd-ball .fd-grip-top {
-    clip-path: polygon(100% 58%, 95% 58%, 93% 60%, 92% 66%, 93% 71%, 96% 74%, 98% 74%, 98% 70%, 100% 69%);
-    transform-origin: 100% 66%;
-    transform: translateY(-33%) scale(1.5);
-}
-#fd-ball .fd-grip-bottom {
-    clip-path: polygon(100% 80%, 95% 79.5%, 92% 81%, 89.5% 86%, 89.5% 92%, 94% 97%, 96% 98%, 96% 93%, 99% 92%, 100% 86%);
-    transform-origin: 100% 90%;
-    transform: translateY(-1%) scale(1.28);
-}
-#fd-root.is-tucked[data-state="tucked"] #fd-ball .fd-grip {
-    opacity: 1;
-    transition: opacity 110ms ease-out 90ms;
+    /* The near eye ends at 57% of the artwork. */
+    transform: translateX(40%);
 }
 /* Three brief blinks at uneven intervals. Only the eyelids move. */
 @media (prefers-reduced-motion: no-preference) {
@@ -97,7 +72,7 @@ if (!window.FloatingDock) {
     25%,70% { opacity: 1; }
 }
 @media (prefers-reduced-motion:reduce) {
-    #fd-root #fd-ball .fd-face, #fd-root #fd-ball .fd-grip { transition: none !important; }
+    #fd-root #fd-ball .fd-face { transition: none !important; }
     #fd-root #fd-ball .fd-lids { animation: none; }
 }
 
@@ -157,8 +132,8 @@ if (!window.FloatingDock) {
     'use strict';
 
     const dockArt = document.currentScript?.src
-        ? new URL('./dragon.webp', document.currentScript.src).href
-        : './dragon.webp';
+        ? new URL('./dragon.webp?v=13', document.currentScript.src).href
+        : './dragon.webp?v=13';
     if (window.__fdLoaded) return;
     window.__fdLoaded = true;
 
@@ -984,16 +959,11 @@ if (!window.FloatingDock) {
         dragon.src = window.__weuorDockArt || dockArt;
         const face = el('span', { class: 'fd-face' });
         // Closed eyelids in dragon.webp coordinates; mirror with the portrait.
-        face.innerHTML = '<svg class="fd-lids" viewBox="0 0 192 192" aria-hidden="true">' +
-            '<path fill="#fbe0df" d="M73 128Q93 116 111 130Q110 140 89 145L80 139Z M131 120Q138 102 162 104L159 119Q148 130 134 127Z"/>' +
-            '<path fill="#482634" d="M72 132Q88 143 108 130Q91 149 72 132 M131 121Q148 122 163 108Q153 126 131 121"/></svg>';
+        face.innerHTML = '<svg class="fd-lids" viewBox="0 0 724 2172" aria-hidden="true">' +
+            '<path fill="#fbe6e6" d="M300 550Q358 515 392 521L414 539Q410 574 345 577Z M481 481Q521 452 581 445L565 501Q548 525 499 524Z"/>' +
+            '<path fill="#482634" d="M309 550Q358 571 410 536Q370 578 309 550 M490 497Q536 505 575 460Q546 514 490 497"/></svg>';
         face.prepend(dragon);
         peek.append(face);
-        for (const side of ['top', 'bottom']) {
-            const grip = dragon.cloneNode(false);
-            grip.className = 'fd-grip fd-grip-' + side;
-            peek.append(grip);
-        }
         ball.append(peek);
 
         const panel = el('div', { id: 'fd-panel', class: 'fd-panel', role: 'dialog', 'aria-label': '悬浮收纳盒' });
@@ -1036,7 +1006,7 @@ if (!window.FloatingDock) {
         const top = S.settings.top === null || S.settings.top === undefined
             ? Math.round(vh * 0.62)
             : S.settings.top;
-        const safeTop = clamp(top, 8, Math.max(8, vh - size - 8));
+        const safeTop = clamp(top, 8, Math.max(8, vh - 3 * size - 8));
         S.els.root.style.top = safeTop + 'px';
         S.els.root.style.left = S.settings.side === 'right'
             ? Math.max(0, vw - size) + 'px'
@@ -1395,7 +1365,7 @@ if (!window.FloatingDock) {
             }
             const size = S.settings.size;
             const left = clamp(sl + dx, 8, window.innerWidth - size - 8);
-            const top = clamp(st + dy, 8, window.innerHeight - size - 8);
+            const top = clamp(st + dy, 8, window.innerHeight - 3 * size - 8);
             S.els.root.style.left = Math.round(left) + 'px';
             S.els.root.style.top = Math.round(top) + 'px';
             if (S.els.panel.classList.contains('is-open')) closePanel();
@@ -1447,7 +1417,7 @@ if (!window.FloatingDock) {
         const size = S.settings.size;
         const side = (r.left + size / 2) < window.innerWidth / 2 ? 'left' : 'right';
         S.settings.side = side;
-        S.settings.top = Math.round(clamp(r.top, 8, Math.max(8, window.innerHeight - size - 8)));
+        S.settings.top = Math.round(clamp(r.top, 8, Math.max(8, window.innerHeight - 3 * size - 8)));
         applyRootPos();
         save();
     }
