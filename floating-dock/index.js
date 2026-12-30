@@ -202,8 +202,8 @@ if (!window.FloatingDock) {
 #fd-root[data-paused="true"] #fd-ball * { animation-play-state: paused !important; }
 #fd-root.is-tucked:not(.is-dragging) { pointer-events:none; }
 #fd-root.is-tucked:not(.is-dragging) #fd-ball { pointer-events:none; }
-#fd-root.is-tucked:not(.is-dragging) #fd-ball::after { content:""; position:absolute; inset:0 0 0 20%; pointer-events:auto; }
-#fd-root.is-tucked:not(.is-dragging)[data-side="left"] #fd-ball::after { inset:0 20% 0 0; }
+#fd-root.is-tucked:not(.is-dragging) #fd-ball::before { content:""; position:absolute; inset:0 0 0 20%; pointer-events:auto; }
+#fd-root.is-tucked:not(.is-dragging)[data-side="left"] #fd-ball::before { inset:0 20% 0 0; }
 `;
         style.textContent += `
 #fd-root .fd-lift {
@@ -213,27 +213,21 @@ if (!window.FloatingDock) {
     translate:-50% 0;
     filter:saturate(.70) brightness(.98) drop-shadow(0 1px 1px #27153788);
 }
-#fd-root .fd-tail-track {
-    position:absolute; left:0; top:0; width:var(--fd-size); height:calc(var(--fd-size)*3);
-    pointer-events:none; transition:transform 460ms cubic-bezier(.22,.75,.27,1);
+/* Mirror the tail back inside the moving portrait. Only the exposed tip accepts taps. */
+#fd-root[data-side="left"] #fd-ball { overflow:visible; }
+#fd-root .fd-edge-tail {
+    position:absolute; right:71%; top:calc(var(--fd-size)*1.12); width:58%;
+    transform:scaleX(-1); pointer-events:none; display:none;
+    filter:saturate(.70) brightness(.98);
 }
-#fd-root[data-side="left"].is-tucked[data-state="tucked"] .fd-tail-track {transform:translateX(-40%);}
-@media(prefers-reduced-motion:no-preference){
-    #fd-root[data-motion="on"] .fd-tail-track {transition:transform 480ms cubic-bezier(.2,.85,.31,1.13);}
-    #fd-root[data-motion="on"][data-side="left"]:not(.is-dragging)[data-state="tucked"] .fd-tail-track {animation:fd-breathe 4.8s ease-in-out infinite;}
-}
-@media(prefers-reduced-motion:reduce){#fd-root .fd-tail-track {transition:none;}}
-#fd-root .fd-edge-tail { position:absolute; left:calc(var(--fd-size)*.71); top:calc(var(--fd-size)*1.12); width:calc(var(--fd-size)*.58); height:auto; opacity:0; user-select:none; pointer-events:none; filter:saturate(.70) brightness(.98); }
-#fd-root[data-side="left"]:not(.is-dragging) .fd-edge-tail { opacity:var(--fd-opacity); }
-
-#fd-root.lift-ready[data-side="left"]:not(.is-dragging):not([data-art-hidden="true"]) .fd-edge-tail {
-    pointer-events:auto; touch-action:none;
-    clip-path:inset(0 0 0 49%);
+#fd-root .fd-edge-tail img { display:block; width:100%; height:auto; pointer-events:none; }
+#fd-root[data-side="left"]:not(.is-dragging) .fd-edge-tail { display:block; }
+#fd-root.lift-ready[data-side="left"]:not(.is-dragging):not([data-art-hidden="true"]) .fd-edge-tail::after {
+    content:""; position:absolute; inset:0 0 0 49%; pointer-events:auto; touch-action:none;
 }
 #fd-root.is-dragging[data-notice="touch"] .fd-notice {
     z-index:10; left:var(--talk-x); right:auto; top:0; transform:translateX(-50%);
 }
-@media(prefers-reduced-motion:no-preference){#fd-root[data-motion="on"] .fd-edge-tail {transition:opacity 165ms ease;}}
 #fd-root.is-dragging.lift-ready .fd-lift {
     opacity:var(--fd-opacity);
     translate:calc(-50% + var(--lift-x)) var(--lift-y);
@@ -260,7 +254,7 @@ if (!window.FloatingDock) {
     }
 })();
 
-/* 收纳盒 Floating Dock v1.8.2 · for SillyTavern / TauriTavern
+/* 收纳盒 Floating Dock v1.9.3 · for SillyTavern / TauriTavern
  * 一个能贴边隐藏的球：点一下向下伸出被收纳的悬浮球，最底下是它自己的设置。
  * 设计原则：不碰别人的代码，只做「隐藏 + 代理点击」。
  */
@@ -277,7 +271,7 @@ if (!window.FloatingDock) {
     window.__fdLoaded = true;
 
     const EXT_ID = 'floating-dock';
-    const VERSION = '1.9.2';
+    const VERSION = '1.9.3';
     const hasDragon = window.__weuorFeatures?.dragon !== false;
     const hasDock = window.__weuorFeatures?.dock !== false;
     const ADOPT_CLASS = 'fd-adopted';
@@ -1190,7 +1184,7 @@ if (!window.FloatingDock) {
         kickCanvas.width=740; kickCanvas.height=900;
         lift.onload = () => root.classList.add('lift-ready');
         lift.onerror = () => root.classList.remove('lift-ready');
-        const edgeTail = el('img', {class:'fd-edge-tail', alt:'', draggable:'false', 'aria-hidden':'true'});
+        const edgeTail = el('img', {alt:'', draggable:'false', 'aria-hidden':'true'});
         const atlas = new Image();
         atlas.onload = () => {
             const tailCrop = [1106, 274, 249, 526];
@@ -1221,9 +1215,10 @@ if (!window.FloatingDock) {
         };
         atlas.onerror = () => root.classList.remove('lift-ready');
         if (hasDragon) atlas.src = window.__weuorDockLiftArt || dockLiftArt;
-        const track = el('span', {class:'fd-tail-track','aria-hidden':'true'});
-        track.append(edgeTail);
-        root.append(track, ball, lift, kickCanvas, notice);
+        const tailLayer = el('span', {class:'fd-edge-tail','aria-hidden':'true'});
+        tailLayer.append(edgeTail);
+        face.prepend(tailLayer);
+        root.append(ball, lift, kickCanvas, notice);
         if (hasDock) document.body.append(panel);
         S.els.lift = lift;
         S.els.kickCanvas=kickCanvas;
