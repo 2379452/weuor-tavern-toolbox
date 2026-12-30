@@ -134,9 +134,6 @@ if (!window.FloatingDock) {
 
         animation: fd-blink 250ms ease-in-out 380ms;
     }
-    #fd-root[data-motion="on"].fd-blink #fd-ball .fd-far-lid {
-        display: none;
-    }
 }
 #fd-root .fd-notice {
     position:absolute; top:calc(var(--fd-size) * .66); right:calc(100% + 4px);
@@ -220,7 +217,7 @@ if (!window.FloatingDock) {
     window.__fdLoaded = true;
 
     const EXT_ID = 'floating-dock';
-    const VERSION = '1.6.0';
+    const VERSION = '1.6.1';
     const ADOPT_CLASS = 'fd-adopted';
 
     const DEFAULTS = {
@@ -1403,7 +1400,7 @@ if (!window.FloatingDock) {
         tuckRow.append(tuckBtn, swapBtn);
         box.append(tuckRow);
 
-        box.append(checkRow('呼吸、探头眨单眼与拖动动效', S.settings.motion, v => {
+        box.append(checkRow('呼吸、探头双眼同步眨动与拖动动效', S.settings.motion, v => {
             S.settings.motion = v;
             applyRootPos();
             save();
