@@ -138,7 +138,7 @@ if (!window.FloatingDock) {
     window.__fdLoaded = true;
 
     const EXT_ID = 'floating-dock';
-    const VERSION = '1.3.1';
+    const VERSION = '1.3.0';
     const ADOPT_CLASS = 'fd-adopted';
 
     const DEFAULTS = {
@@ -287,7 +287,6 @@ if (!window.FloatingDock) {
         s.enabled = raw.enabled !== false;
         s.items = Array.isArray(raw.items) ? raw.items.filter((i) => i && i.selector) : [];
         s.ignored = Array.isArray(raw.ignored) ? raw.ignored.slice(0, 200) : [];
-        s.skin = raw.skin === 'classic' ? 'classic' : 'mist';
         s.size = clamp(Number(s.size) || 46, 34, 64);
         s.opacity = clamp(Number(s.opacity) || 1, 0.2, 1);
         s.zIndex = clamp(Number(s.zIndex) || 12000, 1000, 999999);
@@ -328,7 +327,6 @@ if (!window.FloatingDock) {
             st.hidden = S.settings.hidden;
             st.side = S.settings.side;
             st.top = S.settings.top;
-            st.skin = S.settings.skin;
             st.size = S.settings.size;
             st.opacity = S.settings.opacity;
             st.tucked = S.settings.tucked;
@@ -940,52 +938,6 @@ if (!window.FloatingDock) {
 
     /* ============================ 界面 ============================ */
 
-    // The original mist WebP has a black matte. Key it once at 4x max display size.
-    let mistCanvas;
-    function drawMist(img) {
-        if (mistCanvas) return mistCanvas;
-        const canvas = el('canvas', { class: 'fd-dragon', width: 256, height: 768 });
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, -87, 0, img.naturalWidth / 2, 768);
-        const frame = ctx.getImageData(0, 0, 256, 768);
-        const p = frame.data;
-        for (let i = 0; i < p.length; i += 4) {
-            const value = (p[i] + p[i+1] + p[i+2]) / 3;
-            if (value < 24) p[i+3] = clamp((value - 9) * 17, 0, 255);
-        }
-        ctx.putImageData(frame, 0, 0);
-        mistCanvas = canvas;
-        return canvas;
-    }
-
-    function renderSkin(face, classic = S.settings.skin === 'classic') {
-        const base = window.__weuorDockArt || dockArt;
-        const img = el('img', { class: 'fd-dragon', alt: '', draggable: 'false' });
-        const fallback = () => {
-            if (!face.contains(img)) return;
-            if (!classic) renderSkin(face, true);
-            else face.textContent = '🐲';
-        };
-        img.onerror = fallback;
-        if (classic) {
-            face.innerHTML = '<svg class="fd-lids" viewBox="0 0 724 2172" aria-hidden="true">' +
-            '<path fill="#fbe6e6" d="M300 550Q358 515 392 521L414 539Q410 574 345 577Z M481 481Q521 452 581 445L565 501Q548 525 499 524Z"/>' +
-            '<path fill="#482634" d="M309 550Q358 571 410 536Q370 578 309 550 M490 497Q536 505 575 460Q546 514 490 497"/></svg>';
-        } else {
-            face.innerHTML = '<svg class="fd-lids" viewBox="174 0 512 1536" aria-hidden="true">' +
-                '<path fill="#fce6e7" d="M437 394Q469 362 508 371L520 393Q491 424 456 413Z M565 346Q584 315 634 315L625 352Q599 377 577 373Z"/>' +
-                '<path fill="#482634" d="M448 397Q482 415 516 385Q486 422 448 397 M573 353Q605 363 627 328Q610 370 573 353"/></svg>';
-            if (mistCanvas) return face.prepend(mistCanvas);
-            img.hidden = true;
-            img.onload = () => {
-                if (!face.contains(img)) return;
-                try { img.replaceWith(drawMist(img)); } catch { fallback(); }
-            };
-        }
-        face.prepend(img);
-        img.src = classic ? base : base.replace(/dragon\.webp.*$/, 'dragon-mist.webp?v=14');
-    }
-
     function buildUI() {
         if (document.getElementById('fd-root')) { S.els.root = document.getElementById('fd-root'); return; }
 
@@ -1002,8 +954,15 @@ if (!window.FloatingDock) {
         });
         ball.setAttribute('aria-label', '小龙娘 · 收纳盒');
         const peek = el('span', { class: 'fd-peek', 'aria-hidden': 'true' });
+        const dragon = el('img', { class: 'fd-dragon', alt: '', draggable: 'false' });
+        dragon.onerror = () => { peek.textContent = '🐲'; };
+        dragon.src = window.__weuorDockArt || dockArt;
         const face = el('span', { class: 'fd-face' });
-        renderSkin(face);
+        // Closed eyelids in dragon.webp coordinates; mirror with the portrait.
+        face.innerHTML = '<svg class="fd-lids" viewBox="0 0 724 2172" aria-hidden="true">' +
+            '<path fill="#fbe6e6" d="M300 550Q358 515 392 521L414 539Q410 574 345 577Z M481 481Q521 452 581 445L565 501Q548 525 499 524Z"/>' +
+            '<path fill="#482634" d="M309 550Q358 571 410 536Q370 578 309 550 M490 497Q536 505 575 460Q546 514 490 497"/></svg>';
+        face.prepend(dragon);
         peek.append(face);
         ball.append(peek);
 
@@ -1596,18 +1555,6 @@ if (!window.FloatingDock) {
         });
         sizeRow.append(sizeLabel, sizeInput, sizeVal);
         content.append(sizeRow);
-
-        const skinRow = el('label', { class: 'flex-container alignItemsCenter', style: 'margin-top:10px' });
-        const skin = el('select', { id: 'fd_ext_skin', style: 'flex:1;min-width:0' });
-        skin.append(el('option', { value: 'mist' }, '烟霞（新版）'), el('option', { value: 'classic' }, '经典（原版）'));
-        skin.value = S.settings.skin;
-        skin.addEventListener('change', () => {
-            S.settings.skin = skin.value;
-            renderSkin(S.els.root.querySelector('.fd-face'));
-            save();
-        });
-        skinRow.append(el('span', {}, '龙娘外观'), skin);
-        content.append(skinRow);
 
         // 3. 操作按钮
         const btns = el('div', { class: 'flex-container gap10px', style: 'margin-top: 10px; flex-wrap: wrap;' });

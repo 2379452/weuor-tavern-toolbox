@@ -178,7 +178,7 @@ function start() {
             if (id === 'floating-dock') window.__weuorDockArt = new URL('./floating-dock/dragon.webp?v=13', import.meta.url).href;
             const startTime = performance.now();
             const path = id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
-            import(id === 'floating-dock' ? path + '?v=14' : path).then(module => {
+            import(path).then(module => {
                 window.__weuorStats.record(name + '入口加载', startTime);
                 showSettings = module.showSettings;
                 ready = true;
