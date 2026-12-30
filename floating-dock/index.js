@@ -113,17 +113,18 @@ if (!window.FloatingDock) {
     font-size: calc(var(--fd-size) * 0.26);
 }\n\n.fd-dock-item.is-pulse {\n    animation: fd-pulse-item 700ms ease-out;\n}\n\n@keyframes fd-pulse-item {\n    0% { box-shadow: 0 0 0 0 rgba(122, 162, 255, 0.75); }\n    100% { box-shadow: 0 0 0 12px rgba(122, 162, 255, 0); }\n}\n\n/* ---------- 设置页 ---------- */\n.fd-view-settings {\n    gap: 8px;\n    padding: 2px;\n    font-size: 13px;\n}\n\n.fd-set-head {\n    display: flex;\n    align-items: center;\n    gap: 6px;\n    padding-bottom: 2px;\n}\n\n.fd-set-back {\n    width: 26px;\n    height: 26px;\n    padding: 0;\n    border: 0;\n    border-radius: 8px;\n    background: transparent;\n    color: var(--fd-text);\n    font-size: 18px;\n    line-height: 1;\n    cursor: pointer;\n}\n\n.fd-set-back:hover {\n    background: var(--fd-panel-2);\n}\n\n.fd-set-title {\n    font-weight: 700;\n    font-size: 13px;\n}\n\n.fd-set-ver {\n    margin-left: auto;\n    color: var(--fd-muted);\n    font-size: 11px;\n}\n\n.fd-set-row {\n    display: flex;\n    align-items: center;\n    gap: 8px;\n    min-height: 30px;\n}\n\n.fd-set-label {\n    flex: 0 0 46px;\n    color: var(--fd-muted);\n    font-size: 12px;\n}\n\n.fd-set-row input[type=\"range\"] {\n    flex: 1 1 auto;\n    min-width: 0;\n    accent-color: var(--fd-accent);\n}\n\n.fd-set-val {\n    flex: 0 0 40px;\n    text-align: right;\n    font-size: 12px;\n    color: var(--fd-muted);\n    font-variant-numeric: tabular-nums;\n}\n\n.fd-set-check {\n    cursor: pointer;\n}\n\n.fd-set-check input {\n    accent-color: var(--fd-accent);\n    margin: 0;\n}\n\n.fd-set-btn {\n    flex: 1 1 auto;\n    min-height: 32px;\n    padding: 6px 10px;\n    border-radius: 9px;\n    border: 1px solid var(--fd-line);\n    background: var(--fd-panel-2);\n    color: var(--fd-text);\n    font: inherit;\n    font-size: 12px;\n    cursor: pointer;\n    white-space: nowrap;\n}\n\n.fd-set-btn:hover {\n    background: rgba(255, 255, 255, 0.15);\n}\n\n.fd-set-btn-primary {\n    background: var(--fd-accent);\n    color: var(--fd-accent-ink);\n    border-color: transparent;\n    font-weight: 700;\n}\n\n.fd-set-ops {\n    display: flex;\n    gap: 6px;\n    margin-top: 2px;\n}\n\n.fd-set-section {\n    margin-top: 4px;\n    font-size: 11px;\n    font-weight: 700;\n    letter-spacing: 0.06em;\n    color: var(--fd-muted);\n}\n\n.fd-set-section-new {\n    color: #ffb648;\n}\n\n.fd-set-hint {\n    font-size: 12px;\n    color: var(--fd-muted);\n}\n\n.fd-set-item {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    gap: 8px;\n    padding: 4px 6px;\n    border-radius: 8px;\n    background: var(--fd-panel-2);\n}\n\n.fd-set-item-name {\n    min-width: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n}\n\n.fd-set-mini {\n    flex: 0 0 auto;\n    padding: 4px 9px;\n    border-radius: 7px;\n    border: 1px solid var(--fd-line);\n    background: transparent;\n    color: var(--fd-text);\n    font: inherit;\n    font-size: 11px;\n    cursor: pointer;\n}\n\n.fd-set-mini:hover {\n    background: rgba(255, 255, 255, 0.14);\n}\n\n.fd-set-mini-add {\n    color: #a8ecc0;\n    border-color: rgba(168, 236, 192, 0.45);\n}\n\n/* ---------- 点选模式 ---------- */\nbody.fd-picking,\nbody.fd-picking * {\n    cursor: crosshair !important;\n}\n\nbody.fd-picking::after {\n    content: \"点一下要收纳的悬浮球 / 悬浮窗（Esc 取消）\";\n    position: fixed;\n    left: 50%;\n    top: 14px;\n    transform: translateX(-50%);\n    z-index: 2147483000;\n    padding: 8px 14px;\n    border-radius: 999px;\n    background: rgba(12, 14, 22, 0.92);\n    color: #fff;\n    font-size: 12px;\n    line-height: 1.2;\n    pointer-events: none;\n    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);\n    white-space: nowrap;\n}\n\n/* ---------- 酒馆扩展设置区 ---------- */\n.fd-settings {\n    margin: 8px 0;\n    padding: 10px 12px;\n    border-radius: 12px;\n    border: 1px solid var(--SmartThemeBorderColor, rgba(127, 127, 127, 0.3));\n    background: rgba(127, 127, 127, 0.08);\n    font-size: 13px;\n}\n\n.fd-settings-title {\n    font-weight: 700;\n    margin-bottom: 6px;\n}\n\n.fd-settings-title small {\n    font-weight: 400;\n    opacity: 0.55;\n}\n\n.fd-settings-row {\n    display: flex;\n    align-items: center;\n    gap: 8px;\n    min-height: 30px;\n}\n\n.fd-settings-btns {\n    display: flex;\n    gap: 6px;\n    margin-top: 6px;\n    flex-wrap: wrap;\n}\n\n.fd-settings .fd-btn {\n    flex: 1 1 auto;\n    min-height: 32px;\n    padding: 6px 10px;\n    border-radius: 9px;\n    border: 1px solid var(--SmartThemeBorderColor, rgba(127, 127, 127, 0.35));\n    background: rgba(127, 127, 127, 0.14);\n    color: var(--SmartThemeBodyColor, inherit);\n    font: inherit;\n    font-size: 12px;\n    cursor: pointer;\n}\n\n.fd-settings .fd-btn:hover {\n    background: rgba(127, 127, 127, 0.26);\n}\n\n.fd-hint {\n    margin: 4px 0;\n    font-size: 12px;\n    line-height: 1.6;\n    opacity: 0.65;\n}\n\n/* ---------- 窄屏 / 矮屏 ---------- */\n@media (max-width: 640px), (max-height: 500px) {\n\n    .fd-set-btn {\n        min-height: 38px;\n        font-size: 13px;\n    }\n\n    .fd-set-row {\n        min-height: 36px;\n    }\n}\n\n/* 触屏去掉 hover 效果，避免点完卡住 */\n@media (hover: none) {\n    #fd-ball.fd-ball:hover {\n        border-color: var(--fd-line);\n    }\n    .fd-dock-item:hover {\n        background: var(--fd-panel-2);\n        border-color: var(--fd-line);\n    }\n}\n\n/* 减少动效偏好 */\n@media (prefers-reduced-motion: reduce) {\n    #fd-panel.fd-panel.is-open,\n    #fd-ball.fd-ball {\n        animation: none !important;\n        transition: none !important;\n    }\n    #fd-ball.has-new .fd-ball-dot {\n        animation: none;\n    }\n}\n`;
         style.textContent += `
-#weuor-dock[hidden] { display:none; }
-#weuor-dock {
+:is(#weuor-dock,#weuor-dragon)[hidden] { display:none; }
+:is(#weuor-dock,#weuor-dragon) {
     min-width:0; padding:10px; border:1px solid var(--fd-line); border-radius:10px;
     --fd-line:rgba(150,150,160,.35); --fd-panel-2:rgba(150,150,160,.12);
     --fd-muted:currentColor; --fd-text:currentColor; --fd-accent:#8eafff; --fd-accent-ink:#101524;
 }
-#weuor-dock input[type=range] { min-width:0; width:0; }
-#weuor-dock .fd-set-row, #weuor-dock .fd-set-ops { flex-wrap:wrap; }
-#weuor-toolbox #weuor-dock button { width:auto; min-width:0; }
-#weuor-toolbox #weuor-dock .fd-set-ico-btn { width:28px; }
-#weuor-dock .fd-management { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+:is(#weuor-dock,#weuor-dragon) input[type=range] { min-width:0; width:0; }
+:is(#weuor-dock,#weuor-dragon) .fd-set-row, :is(#weuor-dock,#weuor-dragon) .fd-set-ops { flex-wrap:wrap; }
+#weuor-toolbox :is(#weuor-dock,#weuor-dragon) button { width:auto; min-width:0; }
+#weuor-toolbox :is(#weuor-dock,#weuor-dragon) .fd-set-ico-btn { width:28px; }
+:is(#weuor-dock,#weuor-dragon) .fd-management { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+
 `;
         style.textContent += `
 @media (prefers-reduced-motion: no-preference) {
@@ -268,7 +269,9 @@ if (!window.FloatingDock) {
     window.__fdLoaded = true;
 
     const EXT_ID = 'floating-dock';
-    const VERSION = '1.8.2';
+    const VERSION = '1.9.0';
+    const hasDragon = window.__weuorFeatures?.dragon !== false;
+    const hasDock = window.__weuorFeatures?.dock !== false;
     const ADOPT_CLASS = 'fd-adopted';
 
     const DEFAULTS = {
@@ -429,6 +432,7 @@ if (!window.FloatingDock) {
         s.generationHints = raw.generationHints !== false;
         s.proactive = raw.proactive !== false;
         s.sceneGap = clamp(Number(raw.sceneGap) || 3, 1, 30);
+        s.dragonPrompt = typeof raw.dragonPrompt === 'string' ? raw.dragonPrompt.slice(0, 2000) : '';
         s.dragonTalk = raw.dragonTalk !== false;
         s.talkGap = clamp(Number.isFinite(raw.talkGap) ? raw.talkGap : 3, 0, 30);
         s.dragonLines = {};
@@ -481,6 +485,7 @@ if (!window.FloatingDock) {
             st.generationHints = S.settings.generationHints;
             st.proactive = S.settings.proactive;
             st.sceneGap = S.settings.sceneGap;
+            st.dragonPrompt = S.settings.dragonPrompt;
             st.dragonTalk = S.settings.dragonTalk;
             st.dragonLines = { ...S.settings.dragonLines };
             st.talkGap = S.settings.talkGap;
@@ -961,6 +966,7 @@ if (!window.FloatingDock) {
     }
 
     function scanDeep(force) {
+        if (!hasDock) return;
         if (!S.ready || !S.settings || !S.settings.enabled) return;
         if (!S.settings.autoDiscover && !force) return;
         const now = Date.now();
@@ -1030,6 +1036,7 @@ if (!window.FloatingDock) {
     const dirtyBranches = new Set();
     let needsFullScan = false;
     function scheduleScan(full = true) {
+        if (!hasDock) return;
         if (full) needsFullScan = true;
         if (S.scanTimer) return;
         const delay = Math.max(400, 710 - (Date.now() - S.lastDeepScan));
@@ -1108,7 +1115,7 @@ if (!window.FloatingDock) {
         const peek = el('span', { class: 'fd-peek', 'aria-hidden': 'true' });
         const dragon = el('img', { class: 'fd-dragon', alt: '', draggable: 'false' });
         dragon.onerror = () => { peek.textContent = '🐲'; };
-        dragon.src = window.__weuorDockArt || dockArt;
+        if (hasDragon) dragon.src = window.__weuorDockArt || dockArt;
         const face = el('span', { class: 'fd-face' });
         // Closed eyelids in dragon.webp coordinates; mirror with the portrait.
         face.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="fd-lids" viewBox="0 0 360 1080" aria-hidden="true">
@@ -1205,14 +1212,14 @@ if (!window.FloatingDock) {
             lift.src=S.els.liftArts[S.settings.side] || S.els.liftArts.right;
         };
         atlas.onerror = () => root.classList.remove('lift-ready');
-        atlas.src = window.__weuorDockLiftArt || dockLiftArt;
+        if (hasDragon) atlas.src = window.__weuorDockLiftArt || dockLiftArt;
         const track = el('span', {class:'fd-tail-track','aria-hidden':'true'});
         track.append(edgeTail);
         root.append(track, ball, lift, kickCanvas, notice);
-        document.body.append(panel);
+        if (hasDock) document.body.append(panel);
         S.els.lift = lift;
         S.els.kickCanvas=kickCanvas;
-        document.body.append(root);
+        if (hasDragon) document.body.append(root);
 
         S.els.root = root;
         S.els.ball = ball;
@@ -1221,7 +1228,7 @@ if (!window.FloatingDock) {
         S.els.viewSettings = viewSettings;
         S.els.badge = ball.querySelector('.fd-ball-badge');
 
-        bindDrag();
+        if (hasDragon) bindDrag();
         applyRootPos();
         applyOpacity();
         applyTucked();
@@ -1307,6 +1314,7 @@ if (!window.FloatingDock) {
     function applyTucked() {
         if (!S.els.root) return;
         resetMood();
+        if (S.els.tuckBtn) S.els.tuckBtn.textContent = S.settings.tucked ? '从侧边取出' : '贴边隐藏';
         S.els.root.classList.toggle('is-tucked', !!S.settings.tucked);
         S.els.root.dataset.state = S.settings.tucked ? 'tucked' : 'idle';
     }
@@ -1357,6 +1365,7 @@ if (!window.FloatingDock) {
     /* ---------- 面板开合 ---------- */
 
     function openPanel() {
+        if (!hasDock) return;
         if (!S.els.panel) return;
 
         S.view = 'list';
@@ -1479,52 +1488,7 @@ if (!window.FloatingDock) {
         head.append(el('span', { class: 'fd-set-title' }, '收纳设置'), el('small', { class: 'fd-set-ver' }, 'v' + VERSION));
         box.append(head);
 
-        if (embedded) {
-            box.append(el('div', {class:'fd-set-section'}, '小龙娘'));
-        // 贴边隐藏与方向
-        const tuckRow = el('div', { class: 'fd-set-row' });
-        const tuckBtn = el('button', { class: 'fd-set-btn', type: 'button' }, S.settings.tucked ? '从侧边取出' : '贴边隐藏');
-        tuckBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (S.settings.tucked) untuck(); else tuck();
-        });
-        const swapBtn = el('button', { class: 'fd-set-btn', type: 'button' }, '换到' + (S.settings.side === 'right' ? '左' : '右') + '边');
-        swapBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            S.settings.side = S.settings.side === 'right' ? 'left' : 'right';
-            applyRootPos();
-            save();
-            renderSettings();
-            if (!embedded) positionPanel();
-        });
-        tuckRow.append(tuckBtn, swapBtn);
-        box.append(tuckRow);
 
-        box.append(checkRow('呼吸、探头双眼同步眨动与拖动动效', S.settings.motion, v => {
-            S.settings.motion = v;
-            applyRootPos();
-            save();
-        }));
-        box.append(checkRow('显示回复生成状态', S.settings.generationHints, v => {
-            S.settings.generationHints = v;
-            if (!v && notices[S.els.root.dataset.notice]) showNotice('');
-            save();
-        }));
-        box.append(sliderRow('提示停留', S.settings.noticeSeconds, 1, 8, 1, v => {
-            S.settings.noticeSeconds = v;
-        }, v => v + ' 秒'));
-        box.append(checkRow('轻点互动', S.settings.reactions, v => {
-            S.settings.reactions = v;
-            resetMood();
-            save();
-        }));
-        box.append(el('small', {}, '轻点头顶、脸颊或龙角即可互动。连续戳脸会惹她生气。轻点身体可探出或收回。'));
-        box.append(sliderRow('探头停留', S.settings.peekSeconds, 1, 15, 1, v => {
-            S.settings.peekSeconds = v;
-            resetIdleTimer();
-        }, v => v + ' 秒'));
-        }
-        box.append(el('div', {class:'fd-set-section'}, '收纳盒'));
         box.append(checkRow('自动发现新的悬浮球', S.settings.autoDiscover, (v) => {
             S.settings.autoDiscover = v;
             renderSettings();
@@ -1868,44 +1832,10 @@ if (!window.FloatingDock) {
 
     /* ============================ 酒馆扩展设置区（统一标准抽屉格式） ============================ */
 
-    function mountSettings(embeddedHost) {
-        if (window.__weuorToolboxStarted && !embeddedHost) {
-            mountWandMenu();
-            return;
-        }
-        const host = embeddedHost || document.querySelector('#extensions_settings2') || document.querySelector('#extensions_settings');
-        if (!host) return;
-        const old = !embeddedHost && host.querySelector('#fd-settings');
-        if (old) old.remove();
-
-        const box = el('div', { id: 'fd-settings', class: 'extension_container' });
-        const drawer = el('div', { class: 'inline-drawer' });
-
-        const header = el('div', { class: 'inline-drawer-toggle inline-drawer-header' });
-        const titleB = el('b', {}, '收纳盒');
-        titleB.append(el('small', { style: 'opacity: 0.6; font-weight: normal; margin-left: 6px;' }, 'v' + VERSION));
-        const icon = el('div', {
-            class: 'inline-drawer-icon fa-solid fa-circle-chevron-down down interactable',
-            role: 'button',
-            tabindex: '0'
-        });
-        header.append(titleB, icon);
-
-        const content = el('div', { class: embeddedHost ? 'fd-controls' : 'inline-drawer-content' });
-
-        // 1. 启用与隐藏开关
-        const switchRow = el('div', { class: 'flex-container flexGap10', style: 'align-items: center; flex-wrap: wrap; margin-bottom: 6px;' });
-
-        const enabledRow = el('label', { class: 'checkbox_label flex-container', style: 'cursor: pointer;' });
-        const enabled = el('input', { type: 'checkbox', id: 'fd_ext_enabled' });
-        enabled.checked = S.settings.enabled !== false;
-        enabled.addEventListener('change', () => {
-            S.settings.enabled = !!enabled.checked;
-            applyEnabled();
-            save();
-        });
-        enabledRow.append(enabled, el('span', {}, '启用收纳盒'));
-
+    function mountDragonSettings(host) {
+        const content = el('div', {class:'fd-controls'});
+        const box = el('div', {class:'fd-management'});
+        content.append(el('b', {}, '小龙娘 · 外观与互动'));
         const hiddenRow = el('label', { class: 'checkbox_label flex-container', style: 'cursor: pointer;' });
         const hiddenInput = el('input', { type: 'checkbox', id: 'fd_ext_hidden' });
         hiddenInput.checked = !!S.settings.hidden;
@@ -1916,10 +1846,7 @@ if (!window.FloatingDock) {
         });
         hiddenRow.append(hiddenInput, el('span', {}, '隐藏小龙娘'));
 
-        switchRow.append(enabledRow, hiddenRow);
-        content.append(switchRow);
-
-        // 2. 透明度与球大小调节滑块
+        content.append(hiddenRow);
         const curOpacity = clamp(Number(S.settings.opacity) || 0.2, 0.2, 1);
         const opacityRow = el('div', { class: 'flex-container alignItemsCenter', style: 'margin-top: 10px; gap: 8px;' });
         const opacityLabel = el('span', { style: 'font-size: 13px; min-width: 52px;' }, '龙娘透明度');
@@ -1974,6 +1901,93 @@ if (!window.FloatingDock) {
         });
         sizeRow.append(sizeLabel, sizeInput, sizeVal);
         content.append(sizeRow);
+        // 贴边隐藏与方向
+        const tuckRow = el('div', { class: 'fd-set-row' });
+        const tuckBtn = el('button', { class: 'fd-set-btn', type: 'button' }, S.settings.tucked ? '从侧边取出' : '贴边隐藏');
+        tuckBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (S.settings.tucked) untuck(); else tuck();
+        });
+        const swapBtn = el('button', { class: 'fd-set-btn', type: 'button' }, '换到' + (S.settings.side === 'right' ? '左' : '右') + '边');
+        swapBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            S.settings.side = S.settings.side === 'right' ? 'left' : 'right';
+            applyRootPos();
+            save();
+            swapBtn.textContent = '换到' + (S.settings.side === 'right' ? '左' : '右') + '边';
+        });
+        S.els.tuckBtn = tuckBtn;
+        tuckRow.append(tuckBtn, swapBtn);
+        box.append(tuckRow);
+
+        box.append(checkRow('呼吸、探头双眼同步眨动与拖动动效', S.settings.motion, v => {
+            S.settings.motion = v;
+            applyRootPos();
+            save();
+        }));
+        box.append(checkRow('显示回复生成状态', S.settings.generationHints, v => {
+            S.settings.generationHints = v;
+            if (!v && notices[S.els.root.dataset.notice]) showNotice('');
+            save();
+        }));
+        box.append(sliderRow('提示停留', S.settings.noticeSeconds, 1, 8, 1, v => {
+            S.settings.noticeSeconds = v;
+        }, v => v + ' 秒'));
+        box.append(checkRow('轻点互动', S.settings.reactions, v => {
+            S.settings.reactions = v;
+            resetMood();
+            save();
+        }));
+        box.append(el('small', {}, '轻点头顶、脸颊或龙角即可互动。连续戳脸会惹她生气。轻点身体可探出或收回。'));
+        box.append(sliderRow('探头停留', S.settings.peekSeconds, 1, 15, 1, v => {
+            S.settings.peekSeconds = v;
+            resetIdleTimer();
+        }, v => v + ' 秒'));
+        content.append(box, promptEditor(), dialogueEditor(), voiceSettings());
+        host.replaceChildren(content);
+    }
+
+    function mountSettings(embeddedHost) {
+
+        if (window.__weuorToolboxStarted && !embeddedHost) {
+            mountWandMenu();
+            return;
+        }
+        const host = embeddedHost || document.querySelector('#extensions_settings2') || document.querySelector('#extensions_settings');
+        if (!host) return;
+        const old = !embeddedHost && host.querySelector('#fd-settings');
+        if (old) old.remove();
+
+        const box = el('div', { id: 'fd-settings', class: 'extension_container' });
+        const drawer = el('div', { class: 'inline-drawer' });
+
+        const header = el('div', { class: 'inline-drawer-toggle inline-drawer-header' });
+        const titleB = el('b', {}, '收纳盒');
+        titleB.append(el('small', { style: 'opacity: 0.6; font-weight: normal; margin-left: 6px;' }, 'v' + VERSION));
+        const icon = el('div', {
+            class: 'inline-drawer-icon fa-solid fa-circle-chevron-down down interactable',
+            role: 'button',
+            tabindex: '0'
+        });
+        header.append(titleB, icon);
+
+        const content = el('div', { class: embeddedHost ? 'fd-controls' : 'inline-drawer-content' });
+
+        // 1. 启用与隐藏开关
+        const switchRow = el('div', { class: 'flex-container flexGap10', style: 'align-items: center; flex-wrap: wrap; margin-bottom: 6px;' });
+
+        const enabledRow = el('label', { class: 'checkbox_label flex-container', style: 'cursor: pointer;' });
+        const enabled = el('input', { type: 'checkbox', id: 'fd_ext_enabled' });
+        enabled.checked = S.settings.enabled !== false;
+        enabled.addEventListener('change', () => {
+            S.settings.enabled = !!enabled.checked;
+            applyEnabled();
+            save();
+        });
+        enabledRow.append(enabled, el('span', {}, '启用收纳盒'));
+
+        switchRow.append(enabledRow);
+        content.append(switchRow);
 
         // 3. 操作按钮
         const btns = el('div', { class: 'flex-container gap10px', style: 'margin-top: 10px; flex-wrap: wrap;' });
@@ -1995,9 +2009,7 @@ if (!window.FloatingDock) {
         btns.append(bScan);
         content.append(btns);
 
-        // 4. 说明文字
-        const note = el('p', { class: 'notes', style: 'margin-top: 8px; font-size: 12px; opacity: 0.7;' }, '提示：轻点头部互动，轻点身体探出或收回。收纳盒在快捷回复栏。拖到屏幕另一侧可换边。');
-        content.append(note, dialogueEditor(), voiceSettings());
+        content.append(el('small', {}, '从快捷回复栏打开收纳盒。'));
 
         if (embeddedHost) {
             S.els.settingsHost = host;
@@ -2015,6 +2027,7 @@ if (!window.FloatingDock) {
     }
 
     function mountWandMenu() {
+        if (!hasDock) return;
         const menu = document.querySelector('#extensionsMenu');
         if (!menu) return;
         let item = menu.querySelector('#fd-wand-item');
@@ -2034,6 +2047,7 @@ if (!window.FloatingDock) {
     }
 
     function applyEnabled() {
+        if (!hasDock) return;
         S.els.shortcut.hidden = !S.settings.enabled;
         if (S.settings.enabled) {
             applyAll();
@@ -2090,6 +2104,24 @@ if (!window.FloatingDock) {
     }
 
     // API 配置仅驻留当前页面，不写入酒馆的同步设置。
+    const defaultPersona = '你是陪伴主人的小龙娘，活泼、亲昵、有点俏皮。';
+    function promptEditor() {
+        const box = el('div', {class:'fd-dialogue'});
+        const input = el('textarea', {id:'fd-dragon-prompt',rows:5,maxlength:2000,placeholder:defaultPersona});
+        input.value = S.settings.dragonPrompt;
+        const note = el('small', {}, '可设置性格、称呼和说话风格。自动保存，留空使用默认人设。启用 API 后会随场景发送，请勿填写密钥。');
+        const reset = el('button',{type:'button',class:'fd-set-btn'},'恢复默认人设');
+        const update = () => {
+            cancelVoice();
+            S.settings.dragonPrompt = input.value;
+            save();
+        };
+        input.addEventListener('input', update);
+        reset.addEventListener('click', () => { input.value = ''; update(); });
+        box.append(el('label',{for:'fd-dragon-prompt'},'小龙娘提示词'), input, note, reset);
+        return box;
+    }
+
     let voiceApi = null, pendingVoice = null;
     function cancelVoice() {
         const active = pendingVoice;
@@ -2114,7 +2146,7 @@ if (!window.FloatingDock) {
         const res = await fetch(config.url, {
             method:'POST', headers, signal, credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
             body:JSON.stringify({model:config.model, stream:false, max_tokens:80, messages:[
-                {role:'system', content:'你是陪伴主人的小龙娘，活泼、亲昵、有点俏皮。根据场景只说一句自然的中文，不超过28字，不加旁白、引号或动作。'},
+                {role:'system', content:(S.settings.dragonPrompt?.trim() || defaultPersona) + '\n根据场景只说一句自然的中文，不超过28字，不加旁白、引号或动作。'},
                 {role:'user', content:lines[key][0]}
             ]})
         });
@@ -2147,7 +2179,7 @@ if (!window.FloatingDock) {
     function voiceSettings() {
         const box = el('details',{class:'fd-dialogue'});
         box.append(el('summary',{},'小龙娘 · 台词 API（可选）'),
-            el('small',{},'仅本页生效，刷新后关闭。主动问候、情景和触摸互动会发送固定人设和场景名，可能产生费用。聊天正文和自定义台词不会发送。接口需允许浏览器跨域访问。'));
+            el('small',{},'仅本页生效，刷新后关闭。主动问候、情景和触摸互动会发送人设提示词和场景名，可能产生费用。聊天正文和自定义台词不会发送。接口需允许浏览器跨域访问。'));
         function field(label, type, placeholder, value) {
             const input = el('input',{type, placeholder, autocomplete:'off', spellcheck:'false',
                 style:'display:block;width:100%;box-sizing:border-box;margin:4px 0 8px'});
@@ -2402,7 +2434,8 @@ if (!window.FloatingDock) {
         const c = ctx();
         if (!c || !c.eventSource || !(c.event_types || c.eventTypes)) return;
         const ev = c.event_types || c.eventTypes;
-        generationHooks(c.eventSource, ev);
+        if (hasDragon) generationHooks(c.eventSource, ev);
+        if (!hasDock) return;
         try {
             if (ev.CHAT_CHANGED) c.eventSource.on(ev.CHAT_CHANGED, () => scheduleScan());
             if (ev.APP_READY) c.eventSource.on(ev.APP_READY, () => { scanDeep(true); mountSettings(); });
@@ -2427,17 +2460,18 @@ if (!window.FloatingDock) {
             buildUI();
             mountSettings();
             S.ready = true;
-            installShortcut();
-            if (window.ResizeObserver) new ResizeObserver(() => { if (S.els.panel.classList.contains('is-open')) positionPanel(); }).observe(S.els.panel);
-            S.els.shortcut.hidden = !S.settings.enabled;
-            startObserver();
-            scanDeep(true);
-            if (S.settings.enabled) applyAll();
+            if (hasDock) {
+                installShortcut();
+                if (window.ResizeObserver) new ResizeObserver(() => { if (S.els.panel.classList.contains('is-open')) positionPanel(); }).observe(S.els.panel);
+                S.els.shortcut.hidden = !S.settings.enabled;
+                startObserver();
+                scanDeep(true);
+                if (S.settings.enabled) applyAll();
+                S.timers.push(setInterval(() => { if (!document.hidden) tick(); }, 6000));
+                S.timers.push(setInterval(() => { if (!document.hidden && S.settings.autoDiscover) scanDeep(false); }, 45000));
+            }
             hookEvents();
-            installScenes();
-
-            S.timers.push(setInterval(() => { if (!document.hidden) tick(); }, 6000));
-            S.timers.push(setInterval(() => { if (!document.hidden && S.settings.autoDiscover) scanDeep(false); }, 45000));
+            if (hasDragon) installScenes();
             document.addEventListener('visibilitychange', () => {
                 S.els.root.dataset.paused = String(document.hidden);
                 resetMood();
@@ -2516,6 +2550,10 @@ if (!window.FloatingDock) {
 
     const API = {
         version: VERSION,
+        async showDragonSettings(host) {
+            await API.ready;
+            if (hasDragon && !host.hidden) mountDragonSettings(host);
+        },
         async showSettings(host) {
             await API.ready;
             if (host.hidden) return;

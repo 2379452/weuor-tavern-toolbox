@@ -2,7 +2,8 @@ const modules = [
     ['tavern-optimize-helper', '优化助手', '设置'],
     ['variable-quick-edit', '变量速改', '编辑', () => window.__VQE__.panel.open()],
     ['button-layout', '按钮排版台', '排版', () => window.ButtonLayout.open()],
-    ['floating-dock', '收纳盒与小龙娘', '设置'],
+    ['floating-dock', '收纳盒', '设置'],
+    ['dragon', '小龙娘', '设置'],
     ['preset-stitcher', '预设缝合台', '缝合', () => window.__PST_STITCHER_V1__.open()],
     ['destiny-opening', '命定开局生成器', '开局', () => window.DestinyOpening.open()],
 ];
@@ -99,11 +100,16 @@ function start() {
     stats.querySelector('button').onclick = refresh;
     const content = panel.querySelector('.weuor-controls');
     const helperPanel = panel.querySelector('#weuor-helper');
+    const dockEnabled = localStorage.getItem('weuor-tavern-toolbox:floating-dock') !== 'off';
+    const dragonKey = 'weuor-tavern-toolbox:dragon';
+    if (localStorage.getItem(dragonKey) === null) localStorage.setItem(dragonKey, dockEnabled ? 'on' : 'off');
+    window.__weuorFeatures = {dock: dockEnabled, dragon: localStorage.getItem(dragonKey) !== 'off'};
     for (const [id, name, action, open] of modules) {
-        const dock = id === 'floating-dock';
+        const dragon = id === 'dragon';
+        const dock = dragon || id === 'floating-dock';
         const helper = dock ? document.createElement('div') : helperPanel;
         if (dock) {
-            helper.id = 'weuor-dock';
+            helper.id = dragon ? 'weuor-dragon' : 'weuor-dock';
             helper.hidden = true;
             helper.style.gridColumn = '1 / -1';
         }
@@ -129,7 +135,7 @@ function start() {
             const pending = input.checked !== enabled;
             if (dock && pending && !helper.hidden) {
                 helper.hidden = true;
-                window.FloatingDock?.closeSettings?.();
+                if (!dragon) window.FloatingDock?.closeSettings?.();
                 button.setAttribute('aria-expanded', 'false');
             }
             button.disabled = pending || !ready;
@@ -147,11 +153,12 @@ function start() {
                 update();
                 if (dock) {
                     try {
-                        if (helper.hidden) window.FloatingDock.closeSettings();
+                        if (helper.hidden) { if (!dragon) window.FloatingDock.closeSettings(); }
+                        else if (dragon) await window.FloatingDock.showDragonSettings(helper);
                         else await window.FloatingDock.showSettings(helper);
                     } catch (error) {
-                        console.error('[酒馆工具箱] 收纳盒设置', error);
-                        helper.textContent = '收纳盒设置加载失败，请收起后重试。';
+                        console.error('[酒馆工具箱] 设置', name, error);
+                        helper.textContent = name + '设置加载失败，请收起后重试。';
                     }
                 } else if (!helper.hidden) await showSettings();
                 return;
@@ -175,13 +182,13 @@ function start() {
                 css.href = new URL('./' + id + '/style.css', import.meta.url).href;
                 document.head.append(css);
             }
-            if (id === 'floating-dock') {
+            if (dock && window.__weuorFeatures.dragon) {
                 window.__weuorDockArt = new URL('./floating-dock/dragon.webp?v=13', import.meta.url).href;
                 window.__weuorDockLiftArt = new URL('./floating-dock/dragon-lift.webp?v=1', import.meta.url).href;
             }
             const startTime = performance.now();
-            const path = id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
-            import(['floating-dock', 'button-layout'].includes(id) ? path + '?v=0.1.23' : path).then(module => {
+            const path = dock ? './floating-dock/index.js' : id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
+            import(dock || id === 'button-layout' ? path + '?v=0.1.24' : path).then(module => {
                 window.__weuorStats.record(name + '入口加载', startTime);
                 showSettings = module.showSettings;
                 ready = true;
@@ -193,7 +200,7 @@ function start() {
             });
         };
         if (id === 'destiny-opening') scheduleOpening(load);
-        else if (id === 'floating-dock' || id === 'preset-stitcher') {
+        else if (dock || id === 'preset-stitcher') {
             if (window.requestIdleCallback) window.requestIdleCallback(load, { timeout: 2000 });
             else setTimeout(load, 300);
         } else load();
