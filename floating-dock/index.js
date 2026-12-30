@@ -199,11 +199,41 @@ if (!window.FloatingDock) {
 #fd-root.is-tucked:not(.is-dragging) #fd-ball::after { content:""; position:absolute; inset:0 0 0 20%; pointer-events:auto; }
 #fd-root.is-tucked:not(.is-dragging)[data-side="left"] #fd-ball::after { inset:0 20% 0 0; }
 `;
+        style.textContent += `
+#fd-root .fd-lift {
+    position:absolute; pointer-events:none; user-select:none;
+    width:var(--lift-width,246.67%); height:auto; max-width:none;
+    left:50%; top:0; opacity:0; transform-origin:50% 8%;
+    translate:-50% 0;
+    filter:saturate(.70) brightness(.98) drop-shadow(0 1px 1px #27153788);
+}
+#fd-root .fd-edge-tail { position:absolute; left:calc(var(--fd-size)*.31); top:calc(var(--fd-size)*1.12); width:calc(var(--fd-size)*.58); height:auto; opacity:0; user-select:none; pointer-events:none; filter:saturate(.70) brightness(.98); }
+#fd-root[data-side="left"]:not(.is-dragging):not([data-state="open"]) .fd-edge-tail { opacity:var(--fd-opacity); }
+@media(prefers-reduced-motion:no-preference){#fd-root[data-motion="on"] .fd-edge-tail {transition:opacity 165ms ease;}}
+#fd-root.is-dragging.lift-ready .fd-lift {
+    opacity:var(--fd-opacity);
+    translate:calc(-50% + var(--lift-x)) var(--lift-y);
+}
+#fd-root.is-dragging.lift-ready .fd-peek { opacity:0; }
+@media (prefers-reduced-motion:no-preference) {
+    #fd-root[data-motion="on"] .fd-lift {
+        transition:opacity 185ms ease, translate 240ms cubic-bezier(.2,.8,.32,1), rotate 260ms ease-out;
+    }
+    #fd-root[data-motion="on"].is-dragging .fd-lift {
+        rotate:var(--lift-angle,0deg);
+        transition:opacity 165ms ease, translate 190ms cubic-bezier(.18,.8,.27,1), rotate 115ms ease-out;
+    }
+    #fd-root[data-motion="on"] #fd-ball .fd-peek { transition:opacity 165ms ease; }
+}
+#fd-root:not(.lift-ready) .fd-edge-tail,
+#fd-root[data-art-hidden="true"] .fd-edge-tail,
+#fd-root[data-art-hidden="true"] .fd-lift { display:none !important; }
+`;
         (document.head || document.documentElement).appendChild(style);
     }
 })();
 
-/* 悬浮收纳盒 Floating Dock v1.6.0 · for SillyTavern / TauriTavern
+/* 悬浮收纳盒 Floating Dock v1.6.8 · for SillyTavern / TauriTavern
  * 一个能贴边隐藏的球：点一下向下伸出被收纳的悬浮球，最底下是它自己的设置。
  * 设计原则：不碰别人的代码，只做「隐藏 + 代理点击」。
  */
@@ -213,11 +243,14 @@ if (!window.FloatingDock) {
     const dockArt = document.currentScript?.src
         ? new URL('./dragon.webp?v=13', document.currentScript.src).href
         : './dragon.webp?v=13';
+    const dockLiftArt = document.currentScript?.src
+        ? new URL('./dragon-lift.webp?v=1', document.currentScript.src).href
+        : './dragon-lift.webp?v=1';
     if (window.__fdLoaded) return;
     window.__fdLoaded = true;
 
     const EXT_ID = 'floating-dock';
-    const VERSION = '1.6.1';
+    const VERSION = '1.6.8';
     const ADOPT_CLASS = 'fd-adopted';
 
     const DEFAULTS = {
@@ -1117,7 +1150,38 @@ if (!window.FloatingDock) {
 
         const notice = el('span', { class: 'fd-notice', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
         S.els.notice = notice;
-        root.append(ball, panel, notice);
+        const lift = el('img', {class:'fd-lift', alt:'', draggable:'false', 'aria-hidden':'true'});
+        lift.onload = () => root.classList.add('lift-ready');
+        lift.onerror = () => root.classList.remove('lift-ready');
+        const edgeTail = el('img', {class:'fd-edge-tail', alt:'', draggable:'false', 'aria-hidden':'true'});
+        const atlas = new Image();
+        atlas.onload = () => {
+            const tailCrop = [1106, 274, 249, 526];
+            const tailCanvas = document.createElement('canvas');
+            tailCanvas.width=249; tailCanvas.height=526;
+            tailCanvas.getContext('2d').drawImage(atlas,...tailCrop,0,0,249,526);
+            edgeTail.src=tailCanvas.toDataURL('image/png');
+            function compose(mirror) {
+                // The tail is fixed behind the character, never mirrored.
+                const c=document.createElement('canvas'); c.width=740; c.height=900;
+                const p=c.getContext('2d');
+                p.drawImage(atlas,...tailCrop,425,240,216,450);
+                p.save();
+                if (mirror) { p.translate(570,0); p.scale(-1,1); }
+                else p.translate(10,0);
+                // Keep the same upper-body scale and compress the skirt only.
+                p.drawImage(atlas,250,0,560,460,0,0,560,460);
+                p.drawImage(atlas,250,460,560,564,0,460,560,440);
+                p.restore();
+                return c.toDataURL('image/png');
+            }
+            S.els.liftArts = {right:compose(false),left:compose(true)};
+            lift.src=S.els.liftArts[S.settings.side] || S.els.liftArts.right;
+        };
+        atlas.onerror = () => root.classList.remove('lift-ready');
+        atlas.src = window.__weuorDockLiftArt || dockLiftArt;
+        root.append(edgeTail, ball, lift, panel, notice);
+        S.els.lift = lift;
         document.body.append(root);
 
         S.els.root = root;
@@ -1140,6 +1204,7 @@ if (!window.FloatingDock) {
         if (S.settings.hidden) clearGeneration();
         if (!S.els.ball) return;
         S.els.ball.style.display = S.settings.hidden ? 'none' : '';
+        S.els.root.dataset.artHidden = String(!!S.settings.hidden);
         resetMood();
     }
 
@@ -1522,6 +1587,7 @@ if (!window.FloatingDock) {
         let pid = null;
         let sx = 0, sy = 0, sl = 0, st = 0, moved = false, ptype = 'mouse';
         let suppressClick = false, holdTimer, reacted = false;
+        let lastX = 0, settle;
 
         // 手指比鼠标抖，阈值放宽；否则轻微抖动会被当成拖拽，表现就是「点了没反应」
         const threshold = () => (ptype === 'mouse' ? 6 : 12);
@@ -1530,10 +1596,13 @@ if (!window.FloatingDock) {
             if (e.pointerType === 'mouse' && e.button !== 0) return;
             if (pid !== null) return;
             pid = e.pointerId;
+            S.els.root.dataset.liftSide = S.settings.side;
+            const liftArt = S.els.liftArts?.[S.settings.side];
+            if (liftArt && S.els.lift.src !== liftArt) S.els.lift.src = liftArt;
             ptype = e.pointerType || 'mouse';
             moved = false;
             suppressClick = false;
-            sx = e.clientX; sy = e.clientY;
+            lastX = sx = e.clientX; sy = e.clientY;
             const r = S.els.root.getBoundingClientRect();
             sl = r.left; st = r.top;
             reacted = false;
@@ -1569,6 +1638,24 @@ if (!window.FloatingDock) {
             const top = clamp(st + dy, y + 8, Math.max(y + 8, bottom - 3 * size - 8));
             S.els.root.style.left = Math.round(left) + 'px';
             S.els.root.style.top = Math.round(top) + 'px';
+            // Keep the full figure inside the visual viewport without moving the hit area.
+            const h = Math.min(size * 3.00, (bottom-y)*.87, (right-x)*.95);
+            const w = h*(740/900), margin = h*.085;
+            const cx = left + size/2;
+            const art = S.els.lift.style;
+            art.setProperty('--lift-width', w+'px');
+            // Align the eye anchor in the peek and lifted sprites.
+            const peekEyeX = left + size * (S.settings.side === 'left' ? .375 : .625);
+            const peekEyeY = top + size * (258/360);
+            const liftEyeX = S.els.root.dataset.liftSide === "left" ? (10+560-(523-250))/740 : (10+(523-250))/740;
+            const anchorCx = peekEyeX + (.5 - liftEyeX) * w;
+            const anchorTop = peekEyeY - h * (194/900);
+            art.setProperty('--lift-x', (clamp(anchorCx,x+w/2+margin,right-w/2-margin)-cx)+'px');
+            art.setProperty('--lift-y', (clamp(anchorTop,y+margin*.5,bottom-h-margin*.5)-top)+'px');
+            art.setProperty('--lift-angle', clamp((e.clientX-lastX)*.42,-4,4)+'deg');
+            lastX = e.clientX;
+            clearTimeout(settle);
+            settle = setTimeout(()=>art.setProperty('--lift-angle','0deg'),95);
             if (S.els.panel.classList.contains('is-open')) closePanel();
         });
 
@@ -1580,6 +1667,8 @@ if (!window.FloatingDock) {
             const wasMoved = moved;
             try { ball.releasePointerCapture(pid); } catch (err) { /* ignore */ }
             pid = null;
+            clearTimeout(settle);
+            S.els.lift.style.setProperty('--lift-angle', '0deg');
             ball.classList.remove('is-dragging');
             S.els.root.classList.remove('is-dragging');
             if (wasMoved) {

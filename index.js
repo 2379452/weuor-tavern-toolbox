@@ -175,7 +175,10 @@ function start() {
                 css.href = new URL('./' + id + '/style.css', import.meta.url).href;
                 document.head.append(css);
             }
-            if (id === 'floating-dock') window.__weuorDockArt = new URL('./floating-dock/dragon.webp?v=13', import.meta.url).href;
+            if (id === 'floating-dock') {
+                window.__weuorDockArt = new URL('./floating-dock/dragon.webp?v=13', import.meta.url).href;
+                window.__weuorDockLiftArt = new URL('./floating-dock/dragon-lift.webp?v=1', import.meta.url).href;
+            }
             const startTime = performance.now();
             const path = id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
             import(path).then(module => {
