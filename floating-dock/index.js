@@ -55,20 +55,10 @@ if (!window.FloatingDock) {
     /* The near eye ends at 56% of the artwork. */
     transform: translateX(42%);
 }
-#fd-root.is-tucked[data-state="tucked"].fd-curious #fd-ball .fd-face {
-    transform: translateX(13%);
-}
-#fd-root.fd-blink #fd-ball .fd-lids { animation: fd-blink 165ms ease-in-out; }
+#fd-root.fd-blink #fd-ball .fd-lids { animation: fd-blink 165ms ease-in-out 460ms; }
 @keyframes fd-blink {
     0%,100% { opacity: 0; }
     25%,70% { opacity: 1; }
-}
-#fd-root.is-tucked[data-state="tucked"] #fd-ball:is(:focus-visible,:active) .fd-face {
-    transform: translateX(0);
-    transition-duration: 180ms;
-}
-@media (hover:hover) {
-    #fd-root.is-tucked[data-state="tucked"] #fd-ball:hover .fd-face { transform: translateX(0); transition-duration: 220ms; }
 }
 @media (prefers-reduced-motion:reduce) {
     #fd-root #fd-ball .fd-face { transition: none; }
@@ -965,8 +955,6 @@ if (!window.FloatingDock) {
         S.els.viewSettings = viewSettings;
         S.els.badge = ball.querySelector('.fd-ball-badge');
 
-        document.addEventListener('visibilitychange', syncPeek);
-        reducedMotion?.addEventListener?.('change', syncPeek);
         bindDrag();
         applyRootPos();
         applyOpacity();
@@ -976,29 +964,7 @@ if (!window.FloatingDock) {
         applyHidden();
     }
 
-    let peekTimer;
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    function syncPeek() {
-        clearTimeout(peekTimer);
-        const root = S.els.root;
-        if (!root) return;
-        root.classList.remove('fd-curious', 'fd-blink');
-        const active = () => S.settings.enabled && !S.settings.hidden && S.settings.tucked &&
-            root.dataset.state === 'tucked' && !document.hidden && !reducedMotion?.matches;
-        if (!active()) return;
-        peekTimer = setTimeout(() => {
-            if (!active()) return;
-            root.classList.add('fd-curious');
-            peekTimer = setTimeout(() => {
-                if (!active()) return syncPeek();
-                if (Math.random() < 0.7) root.classList.add('fd-blink');
-                peekTimer = setTimeout(syncPeek, 750 + Math.random() * 850);
-            }, 650 + Math.random() * 550);
-        }, 5000 + Math.random() * 7000);
-    }
-
     function applyHidden() {
-        syncPeek();
         if (!S.els.ball) return;
         S.els.ball.style.display = S.settings.hidden ? 'none' : '';
     }
@@ -1054,6 +1020,7 @@ if (!window.FloatingDock) {
     }
 
     function tuck() {
+        S.els.root.classList.remove('fd-blink');
         S.settings.tucked = true;
         applyTucked();
         closePanel();
@@ -1063,7 +1030,6 @@ if (!window.FloatingDock) {
 
     function untuck() {
         S.settings.tucked = false;
-        syncPeek();
         applyTucked();
         save();
         renderPanel();
@@ -1099,7 +1065,6 @@ if (!window.FloatingDock) {
         p.setAttribute('aria-hidden', 'false');
         S.els.ball.setAttribute('aria-expanded', 'true');
         S.els.root.dataset.state = 'open';
-        syncPeek();
         positionPanel();
     }
 
@@ -1110,7 +1075,6 @@ if (!window.FloatingDock) {
         S.els.panel.setAttribute('aria-hidden', 'true');
         S.els.ball.setAttribute('aria-expanded', 'false');
         S.els.root.dataset.state = S.settings.tucked ? 'tucked' : 'idle';
-        syncPeek();
         setPicking(false);
         resetIdleTimer();
     }
@@ -1358,7 +1322,6 @@ if (!window.FloatingDock) {
                 moved = true;
                 ball.classList.add('is-dragging');
                 S.els.root.classList.add('is-dragging');
-                if (S.settings.tucked) untuck();
             }
             const size = S.settings.size;
             const left = clamp(sl + dx, 8, window.innerWidth - size - 8);
@@ -1401,7 +1364,11 @@ if (!window.FloatingDock) {
     }
 
     function onBallTap() {
-        if (S.settings.tucked) { untuck(); return; }
+        if (S.settings.tucked) {
+            untuck();
+            S.els.root.classList.add('fd-blink');
+            return;
+        }
         togglePanel();
     }
 
@@ -1594,7 +1561,6 @@ if (!window.FloatingDock) {
     }
 
     function applyEnabled() {
-        syncPeek();
         if (S.settings.enabled) {
             if (S.els.root) S.els.root.style.display = '';
             applyAll();
