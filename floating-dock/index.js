@@ -138,6 +138,43 @@ if (!window.FloatingDock) {
         display: none;
     }
 }
+#fd-root .fd-notice {
+    position:absolute; top:calc(var(--fd-size) * .66); right:calc(100% + 4px);
+    pointer-events:none; user-select:none; white-space:nowrap;
+    display:flex; align-items:center; gap:6px; padding:4px 9px;
+    border-radius:13px 13px 3px 13px; border:1px solid #e6caba5c;
+    color:#f8e7df; background:#362c36f2; box-shadow:0 2px 8px #150e182b;
+    font:500 12px/1.45 system-ui,sans-serif; opacity:var(--fd-opacity);
+}
+#fd-root[data-side="left"] .fd-notice {
+    right:auto; left:calc(100% + 4px); border-radius:13px 13px 13px 3px;
+}
+#fd-root .fd-notice {
+    white-space:pre-line; width:max-content; box-sizing:border-box;
+    max-width:min(210px,55vw); overflow-wrap:anywhere;
+}
+#fd-root[data-notice="touch"] .fd-notice::before { display:none; }
+#fd-root .fd-notice::before { flex:none; }
+.fd-dialogue { margin:10px 0; padding:10px; border:1px solid #c39aa856; border-radius:12px; }
+.fd-dialogue summary { cursor:pointer; font-weight:600; }
+.fd-dialogue :is(select,textarea) { display:block; box-sizing:border-box; width:100%; font:inherit; color:inherit; background:#15121655; padding:6px; margin:7px 0; border-radius:7px; border:1px solid #c39aa870; }
+.fd-dialogue option { color:#2e252d; background:#f9efee; }
+.fd-dialogue small { display:block; font-size:12px; letter-spacing:normal; margin:6px 0; }
+.fd-dialogue button { margin:3px; }
+.fd-dialogue .fd-sample:not(:empty) { background:#362c36; color:#f8e7df; padding:6px 10px; border-radius:12px; margin:8px 0; overflow-wrap:anywhere; }
+#fd-root .fd-notice:empty, #fd-root:is(.is-dragging,[data-picking="1"],[data-state="open"]) .fd-notice { display:none; }
+#fd-root .fd-notice::before { content:""; width:6px; height:6px; border-radius:50%; background:#c3b5c1; }
+#fd-root[data-notice="busy"] .fd-notice::before { background:#f6ce95; }
+#fd-root[data-notice="reply"] .fd-notice::before { background:#a6e1c8; }
+#fd-root[data-notice="empty"] .fd-notice::before { background:#ff9f99; }
+@media(prefers-reduced-motion:no-preference) {
+    #fd-root[data-motion="on"][data-notice="busy"]:not([data-paused="true"]) .fd-notice::before {
+        animation:fd-wait 1.35s ease-in-out infinite;
+    }
+}
+@keyframes fd-wait { 50% { opacity:.36; transform:scale(.72); } }
+#fd-root[data-notice="reply"][data-mood=""][data-state="idle"] .fd-expression,
+#fd-root[data-notice="reply"][data-mood=""][data-state="idle"] .fd-upturn { display:block; }
 .fd-face .fd-expression {
     position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
 }
@@ -169,7 +206,7 @@ if (!window.FloatingDock) {
     }
 })();
 
-/* 悬浮收纳盒 Floating Dock v1.2.0 · for SillyTavern / TauriTavern
+/* 悬浮收纳盒 Floating Dock v1.6.0 · for SillyTavern / TauriTavern
  * 一个能贴边隐藏的球：点一下向下伸出被收纳的悬浮球，最底下是它自己的设置。
  * 设计原则：不碰别人的代码，只做「隐藏 + 代理点击」。
  */
@@ -183,7 +220,7 @@ if (!window.FloatingDock) {
     window.__fdLoaded = true;
 
     const EXT_ID = 'floating-dock';
-    const VERSION = '1.4.0';
+    const VERSION = '1.6.0';
     const ADOPT_CLASS = 'fd-adopted';
 
     const DEFAULTS = {
@@ -341,6 +378,15 @@ if (!window.FloatingDock) {
         s.peekSeconds = clamp(Number(s.peekSeconds) || 3, 1, 15);
         s.motion = raw.motion !== false;
         s.reactions = raw.reactions !== false;
+        s.generationHints = raw.generationHints !== false;
+        s.dragonTalk = raw.dragonTalk !== false;
+        s.talkGap = clamp(Number.isFinite(raw.talkGap) ? raw.talkGap : 3, 0, 30);
+        s.dragonLines = {};
+        for (const key of Object.keys(lines)) {
+            const list = raw.dragonLines?.[key];
+            if (Array.isArray(list)) s.dragonLines[key] = list.filter(v => typeof v === 'string' && v.trim() && Array.from(v).length <= 28).slice(0,6);
+        }
+        s.noticeSeconds = clamp(Number(raw.noticeSeconds) || 3, 1, 8);
         S.settings = s;
         S.items = s.items.map((d) => Object.assign({
             id: uid(),
@@ -382,6 +428,11 @@ if (!window.FloatingDock) {
             st.autoDiscover = S.settings.autoDiscover;
             st.motion = S.settings.motion;
             st.reactions = S.settings.reactions;
+            st.generationHints = S.settings.generationHints;
+            st.dragonTalk = S.settings.dragonTalk;
+            st.dragonLines = { ...S.settings.dragonLines };
+            st.talkGap = S.settings.talkGap;
+            st.noticeSeconds = S.settings.noticeSeconds;
             st.peekSeconds = S.settings.peekSeconds;
             st.autoCollapse = S.settings.autoCollapse;
             st.items = S.items.map((it) => ({
@@ -1067,7 +1118,9 @@ if (!window.FloatingDock) {
         const viewSettings = el('div', { class: 'fd-view fd-view-settings', id: 'fd-view-settings', hidden: true });
         panel.append(viewList, viewSettings);
 
-        root.append(ball, panel);
+        const notice = el('span', { class: 'fd-notice', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
+        S.els.notice = notice;
+        root.append(ball, panel, notice);
         document.body.append(root);
 
         S.els.root = root;
@@ -1087,6 +1140,7 @@ if (!window.FloatingDock) {
     }
 
     function applyHidden() {
+        if (S.settings.hidden) clearGeneration();
         if (!S.els.ball) return;
         S.els.ball.style.display = S.settings.hidden ? 'none' : '';
         resetMood();
@@ -1110,6 +1164,7 @@ if (!window.FloatingDock) {
         clearTimeout(moodTimer);
         S.els.root.classList.remove('fd-blink');
         S.els.root.dataset.mood = mood;
+        if (S.settings.dragonTalk) speak(mood);
         moodTimer = setTimeout(resetMood, 1600);
     }
 
@@ -1353,6 +1408,14 @@ if (!window.FloatingDock) {
             applyRootPos();
             save();
         }));
+        box.append(checkRow('显示回复生成状态', S.settings.generationHints, v => {
+            S.settings.generationHints = v;
+            if (!v && S.els.root.dataset.notice !== 'touch') clearGeneration();
+            save();
+        }));
+        box.append(sliderRow('提示停留', S.settings.noticeSeconds, 1, 8, 1, v => {
+            S.settings.noticeSeconds = v;
+        }, v => v + ' 秒'));
         box.append(checkRow('长按互动', S.settings.reactions, v => {
             S.settings.reactions = v;
             resetMood();
@@ -1733,7 +1796,7 @@ if (!window.FloatingDock) {
 
         // 4. 说明文字
         const note = el('p', { class: 'notes', style: 'margin-top: 8px; font-size: 12px; opacity: 0.7;' }, '提示：贴边时点一下小龙娘让她探出，再点一下打开收纳列表。拖到屏幕另一侧可换边。');
-        content.append(note);
+        content.append(note, dialogueEditor());
 
         if (embeddedHost) {
             S.els.settingsHost = host;
@@ -1770,6 +1833,7 @@ if (!window.FloatingDock) {
     }
 
     function applyEnabled() {
+        if (!S.settings.enabled) clearGeneration();
         resetMood();
         if (S.settings.enabled) {
             if (S.els.root) S.els.root.style.display = '';
@@ -1784,10 +1848,180 @@ if (!window.FloatingDock) {
 
     /* ============================ 生命周期 ============================ */
 
+    // 生成联动仅保留布尔状态，不保存对话内容。
+    const lines = {
+        smile: ['摸头', '嗯，再摸一下嘛。', '主人，今天也辛苦啦。', '唔……这样刚刚好。'],
+        shy: ['戳脸', '主人，脸都被你戳红了。', '轻一点呀……', '怎么又捏我的脸？'],
+        angry: ['连续戳脸', '哼，再戳我要躲起来了。', '说好只戳一下的！', '这回轮到我戳你啦。'],
+        surprise: ['碰龙角', '呀！龙角怕痒……', '那是角，可不是发簪！', '吓我一跳！'],
+        busy: ['生成中', '我陪主人等一会儿。', '嘘，还在写呢。'],
+        reply: ['收到回复', '主人，快来看看。', '写好啦，接着读吧。'],
+        stopped: ['已停止', '好，先停在这里。', '不急，歇一会儿吧。'],
+        empty: ['未收到回复', '这回没等到消息。', '主人，要再试一次吗？'],
+    };
+    const lastLine = new Map();
+    let nextTalk = 0, previousTouch = '', busyLineTimer;
+
+    function parseLines(value) {
+        return String(value ?? '').split(/\r?\n/).map(v => v.trim()).filter(Boolean);
+    }
+
+    function chooseLine(key) {
+        const options = S.settings.dragonLines[key] ?? lines[key].slice(1);
+        const fresh = options.filter(v => v !== lastLine.get(key));
+        const pool = fresh.length ? fresh : options;
+        const line = pool[Math.floor(Math.random() * pool.length)] || '';
+        if (line) lastLine.set(key, line);
+        return line;
+    }
+
+    function speak(mood) {
+        const { root } = S.els;
+        if (!S.settings.dragonTalk || !root || root.dataset.notice && root.dataset.notice !== 'touch') return;
+        const now = performance.now();
+        if (now < nextTalk && !(mood === 'angry' && previousTouch === 'shy')) return;
+        const line = chooseLine(mood);
+        if (!line) return;
+        previousTouch = mood;
+        showNotice('touch', line);
+        nextTalk = now + S.settings.talkGap * 1000;
+    }
+
+    function dialogueEditor() {
+        const box = el('details', { class: 'fd-dialogue' });
+        const toggle = checkRow('启用小龙娘台词', S.settings.dragonTalk, v => {
+            S.settings.dragonTalk = v;
+            nextTalk = 0;
+            if (!v) {
+                clearTimeout(busyLineTimer);
+                const k = S.els.root.dataset.notice;
+                if (k) S.els.notice.textContent = notices[k] || '';
+                if (k === 'touch') showNotice('');
+            }
+            save();
+        });
+        const gap = sliderRow('互动间隔', S.settings.talkGap, 0, 30, 1, v => {
+            S.settings.talkGap = v;
+            nextTalk = 0;
+        }, v => v + ' 秒');
+        const pick = el('select', { 'aria-label': '触发场景' });
+        for (const [key, entry] of Object.entries(lines)) pick.append(el('option', { value:key }, entry[0]));
+        const editor = el('textarea', { rows:4, 'aria-label':'每行一句台词', placeholder:'留空可静音当前场景' });
+        const note = el('small', { role:'status' });
+        const preview = el('div', { class:'fd-sample', role:'status' });
+        const test = el('button', { type:'button', class:'fd-set-btn' }, '试读一句');
+        const reset = el('button', { type:'button', class:'fd-set-btn' }, '恢复本项默认');
+        function load() {
+            test.disabled = false;
+            const k = pick.value;
+            editor.value = (S.settings.dragonLines[k] ?? lines[k].slice(1)).join('\n');
+            note.textContent = editor.value ? '每行一句，最多 6 句，每句 28 字。' : '已静音此场景';
+            preview.textContent = '';
+        }
+        pick.addEventListener('change', load);
+        editor.addEventListener('input', () => {
+            const values = parseLines(editor.value);
+            const bad = values.length > 6 || values.some(x => Array.from(x).length > 28);
+            note.textContent = bad ? '超出限制，未保存。最多 6 句，每句 28 字。' :
+                values.length ? '已更新，共 ' + values.length + ' 句。' : '已静音此场景';
+            test.disabled = bad;
+            preview.textContent = '';
+            if (bad) return;
+            S.settings.dragonLines[pick.value] = [...new Set(values)];
+            save();
+        });
+        test.addEventListener('click', () => {
+            preview.textContent = chooseLine(pick.value) || '此场景已静音';
+        });
+        reset.addEventListener('click', () => {
+            delete S.settings.dragonLines[pick.value];
+            save();
+            load();
+        });
+        box.append(el('summary', {}, '小龙娘 · 气泡台词'), toggle, gap,
+            el('small', {}, '从害羞转为生气时会立即回应。清空某项可关闭该场景的台词，酒馆状态提示仍保留。'),
+            pick, editor, note, test, reset, preview);
+        load();
+        return box;
+    }
+
+    let generation = null, noticeTimer, finishTimer, staleTimer;
+    const notices = { busy: '生成中', reply: '收到回复', stopped: '已停止', empty: '未收到回复' };
+
+    function showNotice(kind, line = "") {
+        clearTimeout(busyLineTimer);
+        const { root, notice } = S.els;
+        clearTimeout(noticeTimer);
+        if (!notice) return;
+        root.dataset.notice = kind;
+        const label = notices[kind] || '';
+        if (label && S.settings.dragonTalk) line = chooseLine(kind);
+        notice.textContent = [label, line].filter(Boolean).join('\n');
+        if (kind === 'busy' && line) {
+            busyLineTimer = setTimeout(() => { notice.textContent = label; }, S.settings.noticeSeconds * 1000);
+        }
+        if (kind && kind !== 'busy') {
+            noticeTimer = setTimeout(() => showNotice(''), S.settings.noticeSeconds * 1000);
+        }
+    }
+
+    function clearGeneration() {
+        generation = null;
+        clearTimeout(finishTimer);
+        clearTimeout(staleTimer);
+        showNotice('');
+    }
+
+    function generationHooks(bus, ev) {
+        const listen = (key, fn) => { if (ev[key]) bus.on(ev[key], fn); };
+        listen('CHAT_CHANGED', () => {
+            nextTalk = 0;
+            lastLine.clear();
+            clearGeneration();
+        });
+        if (!ev.GENERATION_ENDED || !ev.MESSAGE_RECEIVED) return;
+        // AFTER_COMMANDS excludes slash commands that never reached the model.
+        listen(ev.GENERATION_AFTER_COMMANDS ? 'GENERATION_AFTER_COMMANDS' : 'GENERATION_STARTED',
+            (type, opts, dryRun) => {
+                if (dryRun || type === 'quiet' || type === 'impersonate' || opts?.quiet_prompt ||
+                    !S.settings.generationHints || !S.settings.enabled || S.settings.hidden) return;
+                clearGeneration();
+                generation = { received: false, ending: false };
+                showNotice('busy');
+                // No polling. Clear a stale indicator if the host misses its end event.
+                staleTimer = setTimeout(clearGeneration, 15 * 60 * 1000);
+            });
+        listen('MESSAGE_RECEIVED', (id, type) => {
+            if (!generation || type === 'first_message' || type === 'quiet' || type === 'impersonate') return;
+            const msg = ctx()?.chat?.[id];
+            if (!msg || msg.is_user || msg.is_system) return;
+            const text = typeof msg.mes === 'string' ? msg.mes.trim() : '';
+            if ((text && text !== '...' && text !== '…') || msg.extra?.image || msg.extra?.media?.length) {
+                generation.received = true;
+            }
+        });
+        listen('GENERATION_STOPPED', () => {
+            if (!generation) return;
+            clearGeneration();
+            showNotice('stopped');
+        });
+        listen('GENERATION_ENDED', () => {
+            if (!generation || generation.ending) return;
+            generation.ending = true;
+            // Streaming can unlock the UI before MESSAGE_RECEIVED or GENERATION_STOPPED.
+            finishTimer = setTimeout(() => {
+                const received = generation?.received;
+                clearGeneration();
+                showNotice(received ? 'reply' : 'empty');
+            }, 400);
+        });
+    }
+
     function hookEvents() {
         const c = ctx();
-        if (!c || !c.eventSource || !c.event_types) return;
-        const ev = c.event_types;
+        if (!c || !c.eventSource || !(c.event_types || c.eventTypes)) return;
+        const ev = c.event_types || c.eventTypes;
+        generationHooks(c.eventSource, ev);
         try {
             if (ev.CHAT_CHANGED) c.eventSource.on(ev.CHAT_CHANGED, () => scheduleScan());
             if (ev.APP_READY) c.eventSource.on(ev.APP_READY, () => { scanDeep(true); mountSettings(); });
@@ -1997,3 +2231,4 @@ if (!window.FloatingDock) {
     API.ready = boot();
 })();
 }
+
