@@ -175,7 +175,7 @@ function start() {
                 css.href = new URL('./' + id + '/style.css', import.meta.url).href;
                 document.head.append(css);
             }
-            if (id === 'floating-dock') window.__weuorDockArt = new URL('./floating-dock/dragon.webp', import.meta.url).href;
+            if (id === 'floating-dock') window.__weuorDockArt = new URL('./floating-dock/dragon.webp?v=12', import.meta.url).href;
             const startTime = performance.now();
             const path = id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
             import(path).then(module => {

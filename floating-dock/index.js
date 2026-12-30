@@ -43,6 +43,7 @@ if (!window.FloatingDock) {
     width: 100%;
     height: 100%;
     filter: drop-shadow(0 1px 1px #27153788);
+    transform: translateX(5%);
     transition: transform 460ms cubic-bezier(.22,.75,.27,1);
 }
 #fd-ball .fd-dragon, #fd-ball .fd-lids {
@@ -53,33 +54,8 @@ if (!window.FloatingDock) {
 }
 #fd-ball .fd-lids { opacity: 0; }
 #fd-root.is-tucked[data-state="tucked"] #fd-ball .fd-face {
-    /* The near eye ends at 56% of the artwork. */
-    transform: translateX(42%);
-}
-/* Reuse the two hands painted on dragon.webp. Keep them outside the
-   moving face but inside the mirrored wrapper, anchored to the edge. */
-#fd-ball .fd-grip {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    max-width: none;
-    opacity: 0;
-    pointer-events: none;
-}
-#fd-ball .fd-grip-top {
-    clip-path: polygon(100% 58%, 95% 58%, 93% 60%, 92% 66%, 93% 71%, 96% 74%, 98% 74%, 98% 70%, 100% 69%);
-    transform-origin: 100% 66%;
-    transform: translateY(-33%) scale(1.5);
-}
-#fd-ball .fd-grip-bottom {
-    clip-path: polygon(100% 80%, 95% 79.5%, 92% 81%, 89.5% 86%, 89.5% 92%, 94% 97%, 96% 98%, 96% 93%, 99% 92%, 100% 86%);
-    transform-origin: 100% 90%;
-    transform: translateY(-1%) scale(1.28);
-}
-#fd-root.is-tucked[data-state="tucked"] #fd-ball .fd-grip {
-    opacity: 1;
-    transition: opacity 110ms ease-out 90ms;
+    /* The near eye ends at 61% of the artwork. */
+    transform: translateX(37%);
 }
 /* Three brief blinks at uneven intervals. Only the eyelids move. */
 @media (prefers-reduced-motion: no-preference) {
@@ -97,7 +73,7 @@ if (!window.FloatingDock) {
     25%,70% { opacity: 1; }
 }
 @media (prefers-reduced-motion:reduce) {
-    #fd-root #fd-ball .fd-face, #fd-root #fd-ball .fd-grip { transition: none !important; }
+    #fd-root #fd-ball .fd-face { transition: none !important; }
     #fd-root #fd-ball .fd-lids { animation: none; }
 }
 
@@ -157,8 +133,8 @@ if (!window.FloatingDock) {
     'use strict';
 
     const dockArt = document.currentScript?.src
-        ? new URL('./dragon.webp', document.currentScript.src).href
-        : './dragon.webp';
+        ? new URL('./dragon.webp?v=12', document.currentScript.src).href
+        : './dragon.webp?v=12';
     if (window.__fdLoaded) return;
     window.__fdLoaded = true;
 
@@ -984,16 +960,11 @@ if (!window.FloatingDock) {
         dragon.src = window.__weuorDockArt || dockArt;
         const face = el('span', { class: 'fd-face' });
         // Closed eyelids in dragon.webp coordinates; mirror with the portrait.
-        face.innerHTML = '<svg class="fd-lids" viewBox="0 0 192 192" aria-hidden="true">' +
-            '<path fill="#fbe0df" d="M73 128Q93 116 111 130Q110 140 89 145L80 139Z M131 120Q138 102 162 104L159 119Q148 130 134 127Z"/>' +
-            '<path fill="#482634" d="M72 132Q88 143 108 130Q91 149 72 132 M131 121Q148 122 163 108Q153 126 131 121"/></svg>';
+        face.innerHTML = '<svg class="fd-lids" viewBox="0 0 1254 1254" aria-hidden="true">' +
+            '<path fill="#fce0dc" d="M549 902 Q667 791 787 844 L773 904 Q650 997 549 902 M875 785 Q954 684 1061 674 L1050 778 Q934 873 875 785"/>' +
+            '<path fill="#4b2431" d="M552 899 Q663 964 773 876 Q673 995 552 899 M879 787 Q975 815 1057 695 Q997 839 879 787"/></svg>';
         face.prepend(dragon);
         peek.append(face);
-        for (const side of ['top', 'bottom']) {
-            const grip = dragon.cloneNode(false);
-            grip.className = 'fd-grip fd-grip-' + side;
-            peek.append(grip);
-        }
         ball.append(peek);
 
         const panel = el('div', { id: 'fd-panel', class: 'fd-panel', role: 'dialog', 'aria-label': '悬浮收纳盒' });
