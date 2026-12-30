@@ -159,7 +159,7 @@ if (!window.FloatingDock) {
 .fd-dialogue small { display:block; font-size:12px; letter-spacing:normal; margin:6px 0; }
 .fd-dialogue button { margin:3px; }
 .fd-dialogue .fd-sample:not(:empty) { background:#362c36; color:#f8e7df; padding:6px 10px; border-radius:12px; margin:8px 0; overflow-wrap:anywhere; }
-#fd-root .fd-notice:empty, #fd-root:is(.is-dragging,[data-picking="1"],[data-state="open"]) .fd-notice { display:none; }
+#fd-root .fd-notice:empty, #fd-root:is(.is-dragging,[data-picking="1"]) .fd-notice { display:none; }
 #fd-root .fd-notice::before { content:""; width:6px; height:6px; border-radius:50%; background:#c3b5c1; }
 #fd-root[data-notice="busy"] .fd-notice::before { background:#f6ce95; }
 #fd-root[data-notice="reply"] .fd-notice::before { background:#a6e1c8; }
@@ -170,8 +170,8 @@ if (!window.FloatingDock) {
     }
 }
 @keyframes fd-wait { 50% { opacity:.36; transform:scale(.72); } }
-#fd-root[data-notice="reply"][data-mood=""][data-state="idle"] .fd-expression,
-#fd-root[data-notice="reply"][data-mood=""][data-state="idle"] .fd-upturn { display:block; }
+#fd-root[data-notice="reply"][data-mood=""]:is([data-state="idle"],[data-state="open"]) .fd-expression,
+#fd-root[data-notice="reply"][data-mood=""]:is([data-state="idle"],[data-state="open"]) .fd-upturn { display:block; }
 .fd-face .fd-expression {
     position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
 }
@@ -218,7 +218,7 @@ if (!window.FloatingDock) {
 }
 @media(prefers-reduced-motion:reduce){#fd-root .fd-tail-track {transition:none;}}
 #fd-root .fd-edge-tail { position:absolute; left:calc(var(--fd-size)*.71); top:calc(var(--fd-size)*1.12); width:calc(var(--fd-size)*.58); height:auto; opacity:0; user-select:none; pointer-events:none; filter:saturate(.70) brightness(.98); }
-#fd-root[data-side="left"]:not(.is-dragging):not([data-state="open"]) .fd-edge-tail { opacity:var(--fd-opacity); }
+#fd-root[data-side="left"]:not(.is-dragging) .fd-edge-tail { opacity:var(--fd-opacity); }
 @media(prefers-reduced-motion:no-preference){#fd-root[data-motion="on"] .fd-edge-tail {transition:opacity 165ms ease;}}
 #fd-root.is-dragging.lift-ready .fd-lift {
     opacity:var(--fd-opacity);
@@ -263,7 +263,7 @@ if (!window.FloatingDock) {
     window.__fdLoaded = true;
 
     const EXT_ID = 'floating-dock';
-    const VERSION = '1.6.9';
+    const VERSION = '1.6.10';
     const ADOPT_CLASS = 'fd-adopted';
 
     const DEFAULTS = {
@@ -1505,7 +1505,7 @@ if (!window.FloatingDock) {
             resetMood();
             save();
         }));
-        box.append(el('small', {}, '探头后长按头顶、脸颊或龙角约半秒。连续长按脸颊会惹她生气。轻点仍可开关列表。'));
+        box.append(el('small', {}, '探出后或抽屉打开时，长按头顶、脸颊或龙角约半秒。连续长按脸颊会惹她生气。轻点仍可开关列表。'));
         box.append(sliderRow('探头停留', S.settings.peekSeconds, 1, 15, 1, v => {
             S.settings.peekSeconds = v;
             resetIdleTimer();
@@ -1685,7 +1685,10 @@ if (!window.FloatingDock) {
         const ball = S.els.ball;
         let pid = null;
         let sx = 0, sy = 0, sl = 0, st = 0, moved = false, ptype = 'mouse';
-        let suppressClick = false, holdTimer, reacted = false;
+        const holdMs = 420;
+        const canReact = () => S.settings.reactions && !S.picking &&
+            ['idle', 'open'].includes(S.els.root.dataset.state);
+        let pressedAt, holdTimer, reacted = false;
         let lastX = 0, settle, lastMoveTime = 0;
 
         // 手指比鼠标抖，阈值放宽；否则轻微抖动会被当成拖拽，表现就是「点了没反应」
@@ -1700,19 +1703,19 @@ if (!window.FloatingDock) {
             if (liftArt && S.els.lift.src !== liftArt) S.els.lift.src = liftArt;
             ptype = e.pointerType || 'mouse';
             moved = false;
-            suppressClick = false;
+            pressedAt = e.timeStamp;
             lastX = sx = e.clientX; sy = e.clientY; lastMoveTime=performance.now();
             const r = S.els.root.getBoundingClientRect();
             sl = r.left; st = r.top;
             reacted = false;
             const x = (sx - sl) / r.width, y = (sy - st) / (3 * r.width);
-            if (S.settings.reactions && S.els.root.dataset.state === 'idle' && y <= .32) {
+            if (canReact() && y <= .32) {
                 clearIdleTimer();
                 holdTimer = setTimeout(() => {
-                    if (pid === null || moved || !S.settings.reactions || S.els.root.dataset.state !== 'idle') return;
+                    if (pid === null || moved || !canReact()) return;
                     reacted = true;
                     reactAt(S.settings.side === 'left' ? 1 - x : x, y);
-                }, 420);
+                }, holdMs);
             }
             try { ball.setPointerCapture(pid); } catch (err) { /* ignore */ }
         });
@@ -1787,13 +1790,11 @@ if (!window.FloatingDock) {
                 }
                 else applyRootPos();
                 resetIdleTimer();
-            } else if (cancelled || reacted) {
+            } else if (cancelled || reacted || e.timeStamp - pressedAt >= holdMs) {
                 resetIdleTimer();
             } else {
                 onBallTap();
             }
-            suppressClick = true;
-            setTimeout(() => { suppressClick = false; }, 400);
         };
 
         ball.addEventListener('pointerup', (e) => finish(e, false));
@@ -1804,8 +1805,8 @@ if (!window.FloatingDock) {
         ball.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (suppressClick) { suppressClick = false; return; }
-            onBallTap();
+            // Pointer gestures finish on pointerup. Keep keyboard and assistive activation.
+            if (e.detail === 0 && !e.pointerType) onBallTap();
         });
     }
 
