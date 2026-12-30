@@ -30,6 +30,7 @@ if (!window.FloatingDock) {
 #fd-ball:focus-visible { outline: 2px solid #c6a7ff; outline-offset: -2px; }
 #fd-root.is-dragging #fd-ball { cursor: grabbing; }
 #fd-ball .fd-peek {
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;
@@ -55,6 +56,31 @@ if (!window.FloatingDock) {
     /* The near eye ends at 56% of the artwork. */
     transform: translateX(42%);
 }
+/* Reuse the two hands painted on dragon.webp. Keep them outside the
+   moving face but inside the mirrored wrapper, anchored to the edge. */
+#fd-ball .fd-grip {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    opacity: 0;
+    pointer-events: none;
+}
+#fd-ball .fd-grip-top {
+    clip-path: polygon(100% 58%, 95% 58%, 93% 60%, 92% 66%, 93% 71%, 96% 74%, 98% 74%, 98% 70%, 100% 69%);
+    transform-origin: 100% 66%;
+    transform: translateY(-33%) scale(1.5);
+}
+#fd-ball .fd-grip-bottom {
+    clip-path: polygon(100% 80%, 95% 79.5%, 92% 81%, 89.5% 86%, 89.5% 92%, 94% 97%, 96% 98%, 96% 93%, 99% 92%, 100% 86%);
+    transform-origin: 100% 90%;
+    transform: translateY(-1%) scale(1.28);
+}
+#fd-root.is-tucked[data-state="tucked"] #fd-ball .fd-grip {
+    opacity: 1;
+    transition: opacity 110ms ease-out 90ms;
+}
 /* Three brief blinks at uneven intervals. Only the eyelids move. */
 @media (prefers-reduced-motion: no-preference) {
     #fd-root.is-tucked[data-state="tucked"]:not(.is-dragging) #fd-ball .fd-lids {
@@ -71,7 +97,7 @@ if (!window.FloatingDock) {
     25%,70% { opacity: 1; }
 }
 @media (prefers-reduced-motion:reduce) {
-    #fd-root #fd-ball .fd-face { transition: none; }
+    #fd-root #fd-ball .fd-face, #fd-root #fd-ball .fd-grip { transition: none !important; }
     #fd-root #fd-ball .fd-lids { animation: none; }
 }
 
@@ -948,6 +974,11 @@ if (!window.FloatingDock) {
             '<path fill="#482634" d="M72 132Q88 143 108 130Q91 149 72 132 M131 121Q148 122 163 108Q153 126 131 121"/></svg>';
         face.prepend(dragon);
         peek.append(face);
+        for (const side of ['top', 'bottom']) {
+            const grip = dragon.cloneNode(false);
+            grip.className = 'fd-grip fd-grip-' + side;
+            peek.append(grip);
+        }
         ball.append(peek);
 
         const panel = el('div', { id: 'fd-panel', class: 'fd-panel', role: 'dialog', 'aria-label': '悬浮收纳盒' });

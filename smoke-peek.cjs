@@ -29,3 +29,7 @@ const blink = source.match(/@keyframes fd-idle-blink\s*\{([\s\S]*?)\n\}/);
 assert(blink && blink[1].includes('opacity: 1'));
 assert.doesNotMatch(blink[1], /transform|translate|left:|right:/);
 assert.match(source, /is-tucked\[data-state="tucked"\][^{}]*\.fd-lids\s*\{\s*animation: fd-idle-blink/);
+assert.match(source, /is-tucked\[data-state="tucked"\] #fd-ball \.fd-grip\s*\{\s*opacity: 1/);
+assert.match(source, /peek\.append\(grip\)/);
+assert.match(source, /data-side="left"\] \.fd-peek \{ transform: scaleX\(-1\)/);
+for (const side of ['top','bottom']) assert(source.includes('.fd-grip-' + side + ' {'));
