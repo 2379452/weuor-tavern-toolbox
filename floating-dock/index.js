@@ -269,7 +269,7 @@ if (!window.FloatingDock) {
     window.__fdLoaded = true;
 
     const EXT_ID = 'floating-dock';
-    const VERSION = '1.9.0';
+    const VERSION = '1.9.1';
     const hasDragon = window.__weuorFeatures?.dragon !== false;
     const hasDock = window.__weuorFeatures?.dock !== false;
     const ADOPT_CLASS = 'fd-adopted';
@@ -2190,24 +2190,91 @@ if (!window.FloatingDock) {
             return input;
         }
         const url = field('OpenAI 兼容地址','url','https://example.com/v1',voiceApi?.url);
-        const model = field('模型名称','text','填写服务商提供的模型 ID',voiceApi?.model);
         const token = field('API Key（本地免密可留空）','password','仅保留在当前页面');
-        const status = el('small',{role:'status'},voiceApi ? '已启用。重新应用时请重新填写密钥。' : '已关闭，使用本地台词。');
+        const pull = el('button',{type:'button',class:'fd-set-btn'},'拉取模型');
+        const list = el('select',{'aria-label':'可用模型'});
+        const feedback = el('small',{role:'status'});
+        box.append(pull, list, feedback);
+        const model = field('模型 ID','text','从列表选择或手动填写',voiceApi?.model);
+        let request;
+        function resetModels() {
+            request?.abort();
+            request = null;
+            pull.disabled = false;
+            list.style.display = 'none';
+            list.replaceChildren();
+            feedback.textContent = '';
+        }
+        resetModels();
+        for (const input of [token,url]) input.addEventListener('input', resetModels);
+        function credentials() {
+            const endpoint = voiceEndpoint(url.value);
+            const key = token.value.trim() || (voiceApi?.url === endpoint ? voiceApi.token : '');
+            return {url:endpoint, token:key};
+        }
+        list.addEventListener('change', () => {
+            if (list.value) model.value = list.value;
+        });
+        model.addEventListener('input', () => { list.value = model.value.trim(); });
+        pull.addEventListener('click', async () => {
+            resetModels();
+            let config;
+            try { config = credentials(); }
+            catch { feedback.textContent = '请填写 HTTPS 或本机 HTTP 接口地址。'; return; }
+            const active = request = new AbortController();
+            const timer = setTimeout(() => active.abort(), 10000);
+            pull.disabled = true;
+            feedback.textContent = '正在拉取模型…';
+            try {
+                const endpoint = config.url.replace(/\/chat\/completions$/, '/models');
+                const headers = {Accept:'application/json'};
+                if (config.token) headers.Authorization = 'Bearer ' + config.token;
+                const res = await fetch(endpoint, {method:'GET',headers,signal:active.signal,
+                    credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store'});
+                if (request !== active) return;
+                if (!res.ok) {
+                    feedback.textContent = [401,403].includes(res.status) ? '请检查 API Key 和模型列表权限。'
+                        : '拉取失败（HTTP ' + res.status + '），可手动填写模型 ID。';
+                    return;
+                }
+                const body = await res.json();
+                if (request !== active) return;
+                const rows = Array.isArray(body) ? body : body?.data;
+                const ids = [...new Set((Array.isArray(rows) ? rows : [])
+                    .map(row => typeof row === 'string' ? row : row?.id)
+                    .filter(id => typeof id === 'string' && id.trim()).map(id => id.trim()))].sort();
+                if (!ids.length) { feedback.textContent = '未找到可用模型，可手动填写模型 ID。'; return; }
+                list.append(el('option',{value:''},'请选择模型'));
+                for (const id of ids) list.append(el('option',{value:id},id));
+                list.value = ids.includes(model.value.trim()) ? model.value.trim() : '';
+                list.style.display = 'block';
+                feedback.textContent = '共 ' + ids.length + ' 个模型，选好后点「本页启用」。';
+            } catch {
+                if (request === active) feedback.textContent = active.signal.aborted ? '拉取超时，请重试。'
+                    : '拉取失败，请检查地址、网络及跨域设置，也可手动填写。';
+            } finally {
+                clearTimeout(timer);
+                if (request === active) { request = null; pull.disabled = false; }
+            }
+        });
+        const status = el('small',{role:'status'},voiceApi ? '已启用。同一地址留空沿用本页密钥，关闭并清除可移除。' : '已关闭，使用本地台词。');
         const apply = el('button',{type:'button',class:'fd-set-btn'},'本页启用');
         const off = el('button',{type:'button',class:'fd-set-btn'},'关闭并清除');
         apply.addEventListener('click', () => {
-            cancelVoice();
-            voiceApi = null;
-            if (!model.value.trim()) {status.textContent='未启用，请填写模型名称。';return;}
+            if (!model.value.trim()) {feedback.textContent='请先选择或填写模型 ID。';return;}
             try {
-                voiceApi = {url:voiceEndpoint(url.value), model:model.value.trim(), token:token.value.trim()};
+                const config = credentials();
+                cancelVoice();
+                voiceApi = {...config, model:model.value.trim()};
+                feedback.textContent = '';
                 token.value = '';
-                status.textContent='已启用，下次互动时请求接口。失败时使用本地台词。';
-            } catch { status.textContent='未启用。请用 HTTPS 或本机 HTTP 地址，不含账号、参数或片段。'; }
+                status.textContent='已启用。同一地址留空沿用本页密钥，关闭并清除可移除。';
+            } catch { feedback.textContent='设置未更改。请用 HTTPS 或本机 HTTP 地址，不含账号、参数或片段。'; }
         });
         off.addEventListener('click', () => {
             cancelVoice();
             voiceApi = null;
+            resetModels();
             url.value = model.value = token.value = '';
             status.textContent='已关闭，使用本地台词。';
         });
