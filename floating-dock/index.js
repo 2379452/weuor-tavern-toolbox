@@ -2152,6 +2152,28 @@ if (!window.FloatingDock) {
     }
 
     let voiceApi = null, pendingVoice = null;
+    const voiceStorage = 'weuor-tavern-toolbox:dragon-api:v1';
+    function emptyVoice() {
+        return {url:'', model:'', enabled:false, needsKey:false, remember:false, token:''};
+    }
+    function readVoice() {
+        try {
+            const v = JSON.parse(localStorage.getItem(voiceStorage));
+            if (!v || typeof v.model !== 'string') return emptyVoice();
+            const url = v.url ? voiceEndpoint(v.url) : '';
+            const remember = v.remember === true;
+            const token = remember && url && typeof v.token === 'string' ? v.token : '';
+            return {url, model:v.model.trim(), enabled:v.enabled === true,
+                needsKey:v.needsKey === true || !!token, remember, token};
+        } catch { return emptyVoice(); }
+    }
+    let voicePrefs = readVoice();
+    function activateVoice() {
+        const {url,model,token,enabled,needsKey} = voicePrefs;
+        voiceApi = enabled && url && model && (!needsKey || token) ? {url,model,token} : null;
+    }
+    activateVoice();
+
     function cancelVoice() {
         const active = pendingVoice;
         pendingVoice = null;
@@ -2208,7 +2230,7 @@ if (!window.FloatingDock) {
     function voiceSettings() {
         const box = el('details',{class:'fd-dialogue'});
         box.append(el('summary',{},'小龙娘 · 台词 API（可选）'),
-            el('small',{},'仅本页生效，刷新后关闭。主动问候、情景和触摸互动会发送人设提示词和场景名，可能产生费用。聊天正文和自定义台词不会发送。接口需允许浏览器跨域访问。'));
+            el('small',{},'地址、模型和开关自动保存在此浏览器。主动问候、情景和触摸互动会发送人设提示词和场景名，可能产生费用。聊天正文和自定义台词不会发送。接口需允许浏览器跨域访问。'));
         function field(label, type, placeholder, value) {
             const input = el('input',{type, placeholder, autocomplete:'off', spellcheck:'false',
                 style:'display:block;width:100%;box-sizing:border-box;margin:4px 0 8px'});
@@ -2218,14 +2240,14 @@ if (!window.FloatingDock) {
             box.append(row);
             return input;
         }
-        const url = field('OpenAI 兼容地址','url','https://example.com/v1',voiceApi?.url);
+        const url = field('OpenAI 兼容地址','url','https://example.com/v1',voicePrefs.url);
         box.append(el('small',{},'硅基流动国内站用 https://api.siliconflow.cn/v1，国际站用 https://api.siliconflow.com/v1。切换站点后请重新填写对应密钥。'));
-        const token = field('API Key（本地免密可留空）','password','仅保留在当前页面');
+        const token = field('API Key（本地免密可留空）','password','已有密钥时留空沿用');
         const pull = el('button',{type:'button',class:'fd-set-btn'},'拉取模型');
         const list = el('select',{'aria-label':'可用模型'});
         const feedback = el('small',{role:'status'});
         box.append(pull, list, feedback);
-        const model = field('模型 ID','text','从列表选择或手动填写',voiceApi?.model);
+        const model = field('模型 ID','text','从列表选择或手动填写',voicePrefs.model);
         let request;
         function resetModels() {
             request?.abort();
@@ -2239,11 +2261,11 @@ if (!window.FloatingDock) {
         for (const input of [token,url]) input.addEventListener('input', resetModels);
         function credentials() {
             const endpoint = voiceEndpoint(url.value);
-            const key = token.value.trim().replace(/^(?:Bearer\s+)+/i, '').trim() || (voiceApi?.url === endpoint ? voiceApi.token : '');
+            const key = token.value.trim().replace(/^(?:Bearer\s+)+/i, '').trim() || (voicePrefs.url === endpoint ? voicePrefs.token : '');
             return {url:endpoint, token:key};
         }
         list.addEventListener('change', () => {
-            if (list.value) model.value = list.value;
+            if (list.value) { model.value = list.value; saveFields(); }
         });
         model.addEventListener('input', () => { list.value = model.value.trim(); });
         pull.addEventListener('click', async () => {
@@ -2286,7 +2308,7 @@ if (!window.FloatingDock) {
                 for (const id of ids) list.append(el('option',{value:id},id));
                 list.value = ids.includes(model.value.trim()) ? model.value.trim() : '';
                 list.style.display = 'block';
-                feedback.textContent = '共 ' + ids.length + ' 个模型，选好后点「本页启用」。';
+                feedback.textContent = '共 ' + ids.length + ' 个模型，选好后点「保存并启用」。';
             } catch {
                 if (request === active) feedback.textContent = active.signal.aborted ? '拉取超时，请重试。'
                     : '拉取失败，请检查地址、网络及跨域设置，也可手动填写。';
@@ -2295,28 +2317,83 @@ if (!window.FloatingDock) {
                 if (request === active) { request = null; pull.disabled = false; }
             }
         });
-        const status = el('small',{role:'status'},voiceApi ? '已启用。同一地址留空沿用本页密钥，关闭并清除可移除。' : '已关闭，使用本地台词。');
-        const apply = el('button',{type:'button',class:'fd-set-btn'},'本页启用');
-        const off = el('button',{type:'button',class:'fd-set-btn'},'关闭并清除');
+        const status = el('small',{role:'status'});
+        const remember = el('input',{type:'checkbox'});
+        remember.checked = voicePrefs.remember;
+        const row = el('label',{class:'fd-set-row fd-set-check'});
+        row.append(remember, el('span',{},'记住密钥（此浏览器）'));
+        const apply = el('button',{type:'button',class:'fd-set-btn'},'保存并启用');
+        const off = el('button',{type:'button',class:'fd-set-btn'},'停用');
+        const clear = el('button',{type:'button',class:'fd-set-btn'},'清除 API 配置');
+        function renderStatus() {
+            off.disabled = !voicePrefs.enabled;
+            status.textContent = voiceApi ? (voiceApi.token && !voicePrefs.remember
+                ? '已启用。刷新后需重新输入密钥。' : '已启用，刷新后自动恢复。')
+                : voicePrefs.enabled && voicePrefs.needsKey && !voicePrefs.token
+                ? '请重新填写密钥并保存。当前使用本地台词。' : '已停用，使用本地台词。';
+        }
+        function saveVoice(remove = false) {
+            activateVoice();
+            renderStatus();
+            try {
+                if (remove) localStorage.removeItem(voiceStorage);
+                else localStorage.setItem(voiceStorage, JSON.stringify({
+                    ...voicePrefs, token:voicePrefs.remember ? voicePrefs.token : ''
+                }));
+            } catch {
+                status.textContent = '浏览器存储写入失败，更改仅本页有效。请检查站点存储。';
+            }
+        }
+        function saveFields() {
+            let endpoint = '';
+            try { endpoint = voiceEndpoint(url.value); } catch { /* incomplete address */ }
+            if (endpoint !== voicePrefs.url) {
+                cancelVoice();
+                voicePrefs = {...emptyVoice(),url:endpoint};
+                remember.checked = false;
+            }
+            voicePrefs.model = model.value.trim();
+            if (!voicePrefs.model) voicePrefs.enabled = false;
+            saveVoice();
+        }
+        url.addEventListener('input', () => {
+            token.value = '';
+            saveFields();
+        });
+        model.addEventListener('change', saveFields);
+        remember.addEventListener('change', () => {
+            voicePrefs.remember = remember.checked;
+            saveVoice();
+        });
         apply.addEventListener('click', () => {
             if (!model.value.trim()) {feedback.textContent='请先选择或填写模型 ID。';return;}
             try {
                 const config = credentials();
+                if (!config.token && voicePrefs.needsKey && config.url === voicePrefs.url) {
+                    feedback.textContent = '请重新填写 API Key。'; return;
+                }
                 cancelVoice();
-                voiceApi = {...config, model:model.value.trim()};
-                feedback.textContent = '';
-                token.value = '';
-                status.textContent='已启用。同一地址留空沿用本页密钥，关闭并清除可移除。';
-            } catch { feedback.textContent='设置未更改。请用 HTTPS 或本机 HTTP 地址，不含账号、参数或片段。'; }
+                voicePrefs = {...config, model:model.value.trim(), enabled:true,
+                    needsKey:!!config.token, remember:remember.checked};
+                token.value = feedback.textContent = '';
+                saveVoice();
+            } catch { feedback.textContent='请用 HTTPS 或本机 HTTP 地址，不含账号、参数或片段。'; }
         });
         off.addEventListener('click', () => {
             cancelVoice();
-            voiceApi = null;
-            resetModels();
-            url.value = model.value = token.value = '';
-            status.textContent='已关闭，使用本地台词。';
+            voicePrefs.enabled = false;
+            saveVoice();
         });
-        box.append(apply, off, status);
+        clear.addEventListener('click', () => {
+            cancelVoice();
+            resetModels();
+            voicePrefs = emptyVoice();
+            remember.checked = false;
+            url.value = model.value = token.value = '';
+            saveVoice(true);
+        });
+        renderStatus();
+        box.append(row, el('small',{},'勾选后密钥以明文存入本站，同站点脚本可读取。请勿在共享设备上勾选。新密钥需点「保存并启用」。更换地址会清除旧密钥并停用。'), apply, off, clear, status);
         return box;
     }
 
