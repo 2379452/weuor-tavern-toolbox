@@ -1264,14 +1264,15 @@ if (!window.FloatingDock) {
 
     function bodyZone(x, y, tail) {
         if (tail) return 'tail';
-        if (x < .43 || x > 1 || y < .32 || y > .59) return '';
+        if (y < .32) return '';
+        if (y >= .62) return 'skirt';
         return y < .46 ? 'chest' : 'waist';
     }
 
     function reactAt(x, y, zone) {
         const now = performance.now();
         const cheek = !zone && y >= .215;
-        const mood = zone ? ({chest:'smile', waist:'shy', tail:'surprise'})[zone] : cheek ? (now - lastCheek < 2400 ? 'angry' : 'shy')
+        const mood = zone ? ({chest:'smile', waist:'shy', tail:'surprise', skirt:'smile'})[zone] : cheek ? (now - lastCheek < 2400 ? 'angry' : 'shy')
             : y < .15 && (x < .38 || x > .65) ? 'surprise' : 'smile';
         lastCheek = cheek ? now : -Infinity;
         clearTimeout(moodTimer);
@@ -1319,7 +1320,9 @@ if (!window.FloatingDock) {
         if (S.settings.tucked) return;
         if (S.els.root?.classList.contains('is-dragging')) return;
         idleTimer = setTimeout(() => {
-            if (!S.settings.tucked) {
+            if (pendingVoice || S.els.root.dataset.notice === 'touch') {
+                resetIdleTimer(350);
+            } else if (!S.settings.tucked) {
                 tuck();
             }
         }, ms);
@@ -1701,7 +1704,7 @@ if (!window.FloatingDock) {
             sl = r.left; st = r.top;
             hitX = (sx - sl) / r.width;
             if (S.settings.side === 'left') hitX = 1 - hitX;
-            hitY = (sy - st) / (3 * r.width);
+            hitY = (sy - st) / r.height;
             if (S.settings.tucked) hitX -= .40;
             zone = bodyZone(hitX, hitY, tail);
             try { ball.setPointerCapture(pid); } catch (err) { /* ignore */ }
@@ -1783,7 +1786,7 @@ if (!window.FloatingDock) {
                 resetIdleTimer();
             } else if (cancelled || Math.hypot(e.clientX-sx, e.clientY-sy) >= threshold()) {
                 resetIdleTimer();
-            } else if (S.settings.reactions && (zone || (hitY >= 0 && hitY < .32))) {
+            } else if (S.settings.reactions) {
                 if (S.settings.tucked) untuck();
                 reactAt(hitX, hitY, zone);
                 resetIdleTimer();
@@ -1959,7 +1962,7 @@ if (!window.FloatingDock) {
             resetMood();
             save();
         }));
-        box.append(el('small', {}, '轻点头顶、脸颊或龙角即可互动。连续戳脸会惹她生气。轻点身体可探出或收回。'));
+        box.append(el('small', {}, '轻点头部、胸前、腰间、裙摆或龙尾即可互动。连续戳脸会惹她生气。互动结束后自动贴边。'));
         box.append(sliderRow('探头停留', S.settings.peekSeconds, 1, 15, 1, v => {
             S.settings.peekSeconds = v;
             resetIdleTimer();
@@ -2096,6 +2099,7 @@ if (!window.FloatingDock) {
         chest: ['主人轻碰胸前的衣襟', '咦，衣襟歪了吗？', '这朵绣花是我自己挑的。', '主人，帮我把领口的花瓣摘下来嘛。', '这颗盘扣呀，我扣了三回才扣好。', '看仔细啦，花蕊里藏着一片小龙鳞。', '嘘，别告诉别人，我把点心藏在怀里了。', '欸？主人，手往上挪挪……头在这儿。', '我、我听见啦，不用戳第二下。', '刚才还想装睡的……这下装不下去了。'],
         waist: ['主人轻碰腰间的佩饰', '慢一点，流苏要缠住啦。', '主人听，玉佩响了。', '呀，腰带上的结要散啦！', '主人也想学打这个结吗？我教你呀。', '叮当！猜猜我腰间挂了几枚铜钱？', '别挠啦，我一笑，龙角就要撞到你了。', '噫！差点把尾巴绷直了！', '主人，先说好，挠痒痒可算偷袭。', '我躲到另一边去，看你还够不够得着。'],
         tail: ['主人轻碰龙尾', '呀，尾巴自己翘起来了！', '尾巴尖最怕痒啦。', '说好了，只许摸一下尾巴尖哦。', '我才没摇尾巴……是风吹的。', '主人，帮我看看尾巴上是不是沾了片叶子？', '再碰一下，尾巴可要勾住你的手指啦。', '抓到了？那这回换我抓你。', '嘘……别让它摇，我还在生你的气呢。', '主人松一下，我把尾巴绕到你手上。'],
+        skirt: ['主人轻轻碰了碰我的裙摆', '咦，主人在叫我吗？', '等我把裙摆理好就来。', '主人，牵我的袖子就好啦。'],
         lifted: ['主人把我提了起来', '欸？脚够不到地了！', '主人，带我飞去哪儿呀？', '等等，我还有一只鞋没穿好！', '主人，往左一点！我想看看那边。', '看好啦，小龙要腾云驾雾喽！', '飞高一点嘛，我想摸摸云。', '哎哎哎，等我先把尾巴收好！', '堂堂一条龙，居然让主人拎着飞……', '刚才那一下……能再来一回吗？'],
         smile: ['摸头', '嗯，再摸一下嘛。', '主人，今天也辛苦啦。', '唔……这样刚刚好。'],
         shy: ['戳脸', '主人，脸都被你戳红了。', '轻一点呀……', '怎么又捏我的脸？'],
