@@ -4,7 +4,7 @@ export function installLayout(dock) {
   if (window.ButtonLayout?.integrated) return;
 
   const EXT_ID = 'button-layout';
-  const VERSION = '0.2.0-beta.8';
+  const VERSION = '0.2.0-beta.9';
   const LS_KEY = 'button-layout:config';
   const MENU_ENTRY_ID = 'bl-ext-menu-item';
   const layoutKey = 'weuor-tavern-toolbox:button-layout';
@@ -475,7 +475,7 @@ export function installLayout(dock) {
 
   // Do not depend on hover emulation on Android/iOS or a specific nesting
   // of the composer. A touch outside the composer folds even if the IME or
-  // activeElement has not changed yet. The drawer shortcut stays clickable.
+  // activeElement has not changed yet. The drawer shortcut follows the bar.
   let qrTouchMode = window.matchMedia?.('(hover: none), (pointer: coarse)')?.matches === true;
   let qrTouchOpen = false, qrPointerInside = false, qrFocusInside = false;
   let qrLastTouchInside = false;
@@ -489,8 +489,7 @@ export function installLayout(dock) {
   function watchQrInteraction() {
     const isMouse = ev => ev.pointerType === 'mouse';
     const mouseAt = node => {
-      // When collapsed, hovering the retained shortcut must not move it
-      // before the user can click it.
+      // Keep the expanded composer stable while crossing into its drawer.
       if (inDrawer(node)) return qrPointerInside || qrFocusInside;
       return inComposer(node);
     };

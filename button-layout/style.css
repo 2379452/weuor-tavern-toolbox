@@ -93,23 +93,9 @@ body.bl-qr-height-auto #qr--bar:not(:empty) {
     max-height: none !important;
     flex-shrink: 0;
 }
-/* Folding is separate from the saved expanded height. The composer and QR
- * bar may be siblings on mobile; JS tracks mouse/touch/focus on both.
- * Keep the drawer entry reachable without leaving all replies expanded. */
-body.bl-qr-hover-show:not(.bl-qr-expanded) #qr--bar:not(:has(#fd-qr:not([hidden]))) {
-    display: none !important;
-}
-body.bl-qr-hover-show:not(.bl-qr-expanded) #qr--bar:has(#fd-qr:not([hidden])) {
-    display: flex !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    overflow: hidden !important;
-    flex-shrink: 0;
-}
-body.bl-qr-hover-show:not(.bl-qr-expanded) #qr--bar:has(#fd-qr:not([hidden])) > :not(#fd-qr):not(:has(#fd-qr)),
-body.bl-qr-hover-show:not(.bl-qr-expanded) #qr--bar .qr--button:not(#fd-qr),
-body.bl-qr-hover-show:not(.bl-qr-expanded) #qr--bar .bl-break {
+/* Fold the entire QR bar, including the drawer shortcut when placed
+ * in this bar. Nodes and saved hide/order rules remain untouched. */
+body.bl-qr-hover-show:not(.bl-qr-expanded) #qr--bar {
     display: none !important;
 }
 body.bl-qr-hover-show.bl-qr-expanded:not(.bl-qr-height-auto):not(.bl-qr-height-fixed) #qr--bar:not(:empty) {
