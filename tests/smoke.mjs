@@ -54,13 +54,22 @@ if(flags!=='00')await FloatingDock.ready
 if(flags[0]==='1')await FloatingDock.layoutReady
 const panel=host.children[0],center=panel.querySelector('.weuor-center'),list=panel.querySelector('.weuor-controls').children
 const cb=list[0].children[0]
-await center.querySelector('[data-save]').onclick()
+assert.doesNotMatch(center.innerHTML,/开关方案与备份|台词 API|data-(save|apply|import|export|api)/)
+assert.match(center.innerHTML,/data-undo/)
 cb.checked=true;cb.onchange()
 assert.equal(cfg.enabled('tavern-optimize-helper'),true)
-await center.querySelector('[data-apply]').onclick()
+assert.equal(center.querySelector('.wt-changes').hidden,false)
+await center.querySelector('[data-undo]').onclick()
+assert.equal(center.querySelector('.wt-changes').hidden,true)
+assert.deepEqual(cfg.snapshot(),data)
 assert.equal(cb.checked,false)
 if(flags[0]==='1')await list[5].onclick()
-if(flags[1]==='1')await list[7].onclick()
+if(flags[1]==='1') {
+ await list[7].onclick()
+ const voice=list[8].children[0].children.filter(el=>el.dataset?.voiceSettings==='true')
+ assert.equal(voice.length,1)
+ assert.match(voice[0].children[0].textContent,/台词 API/)
+}
 assert.equal(modules.length,6)
 assert.ok(!center.innerHTML.includes('诊断'))
 if (flags[0]==='1') {

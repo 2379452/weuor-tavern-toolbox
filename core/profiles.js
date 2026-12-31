@@ -37,11 +37,5 @@ export function profiles(ids) {
             throw error;
         }
     }
-    function cardKey() {
-        const ctx = window.SillyTavern?.getContext?.();
-        const avatar = ctx?.characters?.[ctx.characterId]?.avatar;
-        if (!avatar || ctx.groupId != null) throw Error('请先打开单人角色卡');
-        return prefix + 'profile:' + encodeURIComponent(avatar);
-    }
-    return {snapshot, apply, enabled, key, cardKey};
+    return {snapshot, apply, enabled, key};
 }
