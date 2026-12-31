@@ -4,13 +4,14 @@ export function installLayout(dock) {
   if (window.ButtonLayout?.integrated) return;
 
   const EXT_ID = 'button-layout';
-  const VERSION = '0.2.0-beta.6';
+  const VERSION = '0.2.0-beta.7';
   const LS_KEY = 'button-layout:config';
   const MENU_ENTRY_ID = 'bl-ext-menu-item';
   const layoutKey = 'weuor-tavern-toolbox:button-layout';
   const HIDDEN_CLS = 'bl-hidden';
   const BALL_HIDDEN_CLS = 'bl-ball-hidden';
   const QR_HOVER_CLASS = 'bl-qr-hover-show';
+  const QR_HEIGHT_FIXED_CLASS = 'bl-qr-height-fixed';
   const QR_HEIGHT_AUTO_CLASS = 'bl-qr-height-auto';
 
   const log = (...args) => console.debug('[按钮排版台]', ...args);
@@ -474,8 +475,9 @@ export function installLayout(dock) {
   function applyQrHoverShow() {
     const body = document.body;
     if (!body) return;
-    const on = !!(cfg && cfg.enabled && cfg.qrHoverShow);
-    body.classList.toggle(QR_HOVER_CLASS, on);
+    const on = !!cfg?.enabled;
+    body.classList.toggle(QR_HOVER_CLASS, on && cfg.qrHoverShow);
+    body.classList.toggle(QR_HEIGHT_FIXED_CLASS, on && cfg.qrHeightEnabled);
     body.classList.toggle(QR_HEIGHT_AUTO_CLASS, !!(on && cfg.qrHeightAuto));
     if (on && cfg.qrHeightEnabled) {
       body.style.setProperty('--bl-qr-height', `${qrHeightValue(cfg.qrHeight)}px`);
@@ -812,8 +814,8 @@ export function installLayout(dock) {
     const fixedCb = document.createElement('input');
     fixedCb.type = 'checkbox';
     fixedCb.dataset.blAct = 'toggle-qr-height-enabled';
-    fixedCb.title = '勾选后可用滑块指定展开高度；不勾选时默认 30px';
-    fixedLabel.append(fixedCb, h('span', '', '固定展开高度'));
+    fixedCb.title = '使用滑块设置快捷回复栏高度，超出部分可滚动';
+    fixedLabel.append(fixedCb, h('span', '', '固定栏高'));
 
     const autoLabel = h('label', 'bl-option');
     const autoCb = document.createElement('input');
@@ -830,15 +832,15 @@ export function installLayout(dock) {
     range.max = '60';
     range.step = '1';
     range.dataset.blAct = 'qr-height';
-    range.title = '快捷回复栏展开高度（20–60px）';
-    range.setAttribute('aria-label', '快捷回复栏展开高度');
+    range.title = '快捷回复栏高度（20–60px）';
+    range.setAttribute('aria-label', '快捷回复栏高度');
     const value = h('span', 'bl-qr-height-value', `${qrHeightValue(cfg.qrHeight)}px`);
     row.append(range, value);
     sub.append(toggles, row);
 
     box.append(
       label,
-      h('span', 'bl-option-hint', '平时收起，鼠标移到输入区时展开；默认 30px，多行建议自动高度。和 QR 助手的「按钮自动折叠」二选一。'),
+      h('span', 'bl-option-hint', '栏高可独立设置。固定高度下可滚动查看其他行，自动高度会显示全部行。'),
       sub,
     );
     syncOptionControls();
@@ -856,8 +858,6 @@ export function installLayout(dock) {
     setChecked('toggle-qr-height-enabled', cfg.qrHeightEnabled);
     setChecked('toggle-qr-height-auto', cfg.qrHeightAuto);
 
-    const sub = box.querySelector('.bl-qr-height');
-    if (sub) sub.hidden = !cfg.qrHoverShow;
     const row = box.querySelector('.bl-qr-height-row');
     if (row) row.hidden = !cfg.qrHeightEnabled;
     const range = box.querySelector('input[data-bl-act="qr-height"]');
@@ -890,7 +890,7 @@ export function installLayout(dock) {
       const key = keyOf(el);
       const hidden = conf.hidden.includes(key);
       const item = h('div', 'bl-item' + (hidden ? ' is-hidden' : ''));
-      item.append(h('span', 'bl-item-label', textOf(el) || labelOf(key)));
+      item.append(itemName(textOf(el) || labelOf(key)));
       const ops = h('div', 'bl-ops');
       ops.append(placement(id,key));
       item.append(ops);
@@ -923,7 +923,7 @@ export function installLayout(dock) {
         if (info) info.count -= 1;
         const hidden = conf.hidden.includes(key);
         const item = h('div', 'bl-item' + (info ? '' : ' is-missing') + (hidden ? ' is-hidden' : ''));
-        item.append(h('span', 'bl-item-label', info ? info.text : labelOf(key) + '（未找到）'));
+        item.append(itemName(info ? info.text : labelOf(key) + '（未找到）'));
 
         const ops = h('div', 'bl-ops');
         if (info) ops.append(placement(id,key));
@@ -950,7 +950,7 @@ export function installLayout(dock) {
     });
   }
 
-  function ballName(value) {
+  function itemName(value) {
     const label = h('span','bl-item-label',value);
     label.title = value;
     return label;
@@ -983,7 +983,7 @@ export function installLayout(dock) {
 
     for (const ball of balls) {
       const item = h('div', 'bl-item bl-ball-row' + (ball.hidden ? ' is-hidden' : ''));
-      item.append(h('span', 'bl-item-icon', '🎈'), ballName(ball.label || ball.key));
+      item.append(h('span', 'bl-item-icon', '🎈'), itemName(ball.label || ball.key));
       const ops = h('div', 'bl-ops');
       if (ball.ghost) {
         ops.append(opButton('forget-ball', '✕', '元素已不在页面上，从收纳记录里去掉', { blKey: ball.key }));
@@ -1027,7 +1027,7 @@ export function installLayout(dock) {
         const next = window.prompt('设置图标',entry.icon);
         if (next !== null) { entry.icon = next.trim() || '✦'; dock.changed(); renderPanel(); }
       };
-      row.append(icon,ballName(entry.label));
+      row.append(icon,itemName(entry.label));
       const ops = h('div','bl-ops');
       for (const [label,step] of [['↑',-1],['↓',1]]) {
         const btn = h('button','bl-btn',label);

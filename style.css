@@ -23,3 +23,17 @@
 #weuor-toolbox .weuor-center :is(p,[role=status],.wt-changes) { font-size:.88em; line-height:1.55; overflow-wrap:anywhere; }
 #weuor-toolbox .weuor-center [hidden] {display:none!important}
 #weuor-toolbox .wt-changes { margin:8px 0; font-weight:bold; }
+
+#weuor-toolbox .weuor-controls > label.checkbox_label {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    min-width: 0;
+}
+#weuor-toolbox .weuor-controls > label.checkbox_label > input { flex: none; }
+#weuor-toolbox .weuor-controls > label.checkbox_label > span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

@@ -1,6 +1,6 @@
-import { modules, scheduleOpening, createButtonObserver } from './core/runtime.js?v=0.2.0-beta.6';
-import { profiles } from './core/profiles.js?v=0.2.0-beta.6';
-import { mountCenter } from './core/center.js?v=0.2.0-beta.6';
+import { modules, scheduleOpening, createButtonObserver } from './core/runtime.js?v=0.2.0-beta.7';
+import { profiles } from './core/profiles.js?v=0.2.0-beta.7';
+import { mountCenter } from './core/center.js?v=0.2.0-beta.7';
 
 function start() {
     if (window.__weuorToolboxStarted) return;
@@ -11,7 +11,7 @@ function start() {
     panel.className = 'inline-drawer';
     panel.innerHTML = `
         <div class="inline-drawer-toggle inline-drawer-header">
-            <b>酒馆工具箱 · 0.2.0 Beta 6</b>
+            <b>酒馆工具箱 · 0.2.0 Beta 7</b>
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">
@@ -108,7 +108,9 @@ function start() {
         };
         update();
         rows.set(id, {input, enabled, helper, button, update});
-        label.append(input, name);
+        const caption = document.createElement('span');
+        caption.textContent = caption.title = name;
+        label.append(input, caption);
         content.append(label, button);
         if (dragon) content.append(helper);
         if (!input.checked) continue;
@@ -117,7 +119,7 @@ function start() {
             if (id === 'floating-dock' || id === 'tavern-optimize-helper') {
                 const css = document.createElement('link');
                 css.rel = 'stylesheet';
-                css.href = new URL('./' + (dock ? 'button-layout' : id) + '/style.css?v=0.2.0-beta.6', import.meta.url).href;
+                css.href = new URL('./' + (dock ? 'button-layout' : id) + '/style.css?v=0.2.0-beta.7', import.meta.url).href;
                 document.head.append(css);
             }
             if (dock && window.__weuorFeatures.dragon) {
@@ -126,7 +128,7 @@ function start() {
             }
             const startTime = performance.now();
             const path = dock ? './floating-dock/index.js' : id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
-            import(dock ? path + '?v=0.2.0-beta.6' : path).then(async module => {
+            import(dock ? path + '?v=0.2.0-beta.7' : path).then(async module => {
                 if (dock) await window.FloatingDock.ready;
                 if (id === 'floating-dock') await window.FloatingDock.layoutReady;
                 window.__weuorStats.record(name + '入口加载', startTime);

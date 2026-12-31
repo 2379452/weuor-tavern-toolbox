@@ -7,7 +7,7 @@ class E {
  getContext(){return {}}
  cloneNode(){return new E()}
  insertBefore(){}
- style={setProperty(){},removeProperty(){}}
+ style={setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}}
  dataset={}
  classes=new Set()
  classList={add:x=>this.classes.add(x),toggle:(x,v)=>v?this.classes.add(x):this.classes.delete(x),
@@ -151,6 +151,32 @@ if (flags[0]==='1') {
  assert.equal(c.extensionSettings['floating-dock'].drawerPosition,'right')
  fd.closePanel()
  const activate=act=>manager.listeners.click({target:{matches:()=>false,closest:s=>s==='[data-bl-act]'?{dataset:{blAct:act}}:null}})
+ api.open('qr')
+ const toggleHeight=(act,checked)=>manager.listeners.click({target:{
+  closest:()=>null,checked,matches:s=>s==='input[data-bl-act="'+act+'"]'}})
+ const body=document.body
+ api.setQrHoverShow(false)
+ toggleHeight('toggle-qr-height-enabled',true)
+ for(const [value,height] of [[1,20],[41,41],[100,60]]) {
+  manager.listeners.input({target:{matches:()=>true,value}})
+  assert.equal(body.style['--bl-qr-height'],height+'px')
+  assert(body.classList.contains('bl-qr-height-fixed'))
+ }
+ api.setQrHoverShow(true)
+ api.setQrHoverShow(false)
+ assert.equal(body.style['--bl-qr-height'],'60px')
+ toggleHeight('toggle-qr-height-auto',true)
+ assert(body.classList.contains('bl-qr-height-auto'))
+ assert(!body.classList.contains('bl-qr-height-fixed'))
+ assert.equal(body.style['--bl-qr-height'],undefined)
+ toggleHeight('toggle-qr-height-auto',false)
+ assert(!body.classList.contains('bl-qr-height-auto'))
+ const findLabel=(n,title)=>n.title===title?n:n.children.map(x=>findLabel(x,title)).find(Boolean)
+ for(const [tab,node] of [['qr',fresh],['menu',wand]]) {
+  node.textContent='很长的按钮名称'.repeat(10)
+  api.open(tab)
+  assert.equal(findLabel(content,node.textContent).className,'bl-item-label')
+ }
  api.open('qr')
  const extra=el('new','新按钮')
  qr.children.push(extra)

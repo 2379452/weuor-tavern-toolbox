@@ -1,11 +1,11 @@
 import { createShortcut, protectedNode } from './shortcut.js';
-import { createRegistry } from './registry.js?v=0.2.0-beta.6';
-import { createStorage } from './storage.js?v=0.2.0-beta.6';
+import { createRegistry } from './registry.js?v=0.2.0-beta.7';
+import { createStorage } from './storage.js?v=0.2.0-beta.7';
 import { createMotion } from './motion.js';
 import { createInteraction } from './interaction.js';
 import { createDialogue } from './dialogue.js';
 import { createVoice } from './voice.js';
-import { installStyles } from './styles.js?v=0.2.0-beta.6';
+import { installStyles } from './styles.js?v=0.2.0-beta.7';
 // 收纳盒 · 工具箱模块
 if (!window.FloatingDock) {
     installStyles();
@@ -26,10 +26,10 @@ if (!window.FloatingDock) {
     if (window.__fdLoaded) return;
     window.__fdLoaded = true;
 
-    const VERSION = '2.0.0-beta.6';
+    const VERSION = '2.0.0-beta.7';
     const hasDragon = window.__weuorFeatures?.dragon !== false;
     const hasDock = window.__weuorFeatures?.dock !== false;
-    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.6').then(
+    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.7').then(
         module => ({module}), error => ({error})) : null;
     const ADOPT_CLASS = 'fd-adopted';
 

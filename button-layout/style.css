@@ -71,29 +71,38 @@
     pointer-events: none;
 }
 
-/* ---------- 快捷回复栏悬停显示 ----------
- * 和毛球点心铺（Acsus-Paws-Puffs）的快捷回复隐藏方式保持一致：
- * 平时 height: 0.1px，悬停 #send_form 时展开到固定高度或自动高度。
- * 只给 body 加 class，不删除按钮、不改按钮结构，排版规则照常重放。 */
+/* Height is independent of hover capability and dock placement. */
+body.bl-qr-height-fixed #qr--bar:not(:empty) {
+    box-sizing: border-box;
+    height: var(--bl-qr-height, 30px) !important;
+    min-height: 0 !important;
+    max-height: var(--bl-qr-height, 30px) !important;
+    flex-shrink: 0;
+    align-content: flex-start;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+}
+body.bl-qr-height-fixed #qr--bar .qr--button {
+    box-sizing: border-box;
+    min-height: 0 !important;
+    max-height: var(--bl-qr-height, 30px) !important;
+}
+body.bl-qr-height-auto #qr--bar:not(:empty) {
+    height: auto !important;
+    max-height: none !important;
+    flex-shrink: 0;
+}
 @media (hover: hover) and (pointer: fine) {
-body.bl-qr-hover-show #qr--bar:not(:has(#fd-qr)) {
-    height: 0.1px;
-    transition: all 0.5s ease;
-}
-
-body.bl-qr-hover-show #send_form:hover #qr--bar:not(:empty):not(:has(#fd-qr)) {
-    height: var(--bl-qr-height, 30px);
-}
-
-body.bl-qr-hover-show #qr--bar:empty {
-    display: none !important;
-}
-
-body.bl-qr-hover-show.bl-qr-height-auto #send_form:hover #qr--bar:not(:empty):not(:has(#fd-qr)) {
-    height: auto;
-    max-height: none;
-}
-
+    body.bl-qr-hover-show #send_form:not(:hover):not(:focus-within) #qr--bar:not(:has(#fd-qr)) {
+        height: 0.1px !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+    }
+    body.bl-qr-hover-show:not(.bl-qr-height-auto):not(.bl-qr-height-fixed) #send_form:is(:hover,:focus-within) #qr--bar:not(:empty):not(:has(#fd-qr)) {
+        height: 30px;
+        overflow-y: auto;
+    }
 }
 
 /* 魔杖菜单只做收纳（display:none），不改结构、不动样式 */
@@ -563,7 +572,15 @@ body.bl-qr-hover-show.bl-qr-height-auto #send_form:hover #qr--bar:not(:empty):no
 #bl-panel .bl-placement option { color: #eee; background: #252331; }
 #bl-panel .bl-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
 #bl-panel .bl-tab { padding-inline:0; font-size:clamp(11px,3.4vw,14px); }
-#bl-panel .bl-item { flex-wrap:wrap; gap:5px; }
+#bl-panel .bl-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    gap: 5px;
+}
 #bl-panel .bl-ops { margin-left:auto; align-items:center; }
 #bl-panel .bl-btn:disabled { opacity:.45; }
 #bl-panel .bl-btn[aria-pressed=true] { background:#8972b14d; }
@@ -588,13 +605,13 @@ body.bl-qr-hover-show.bl-qr-height-auto #send_form:hover #qr--bar:not(:empty):no
     min-width: 0;
     align-items: center;
 }
-#bl-panel .bl-ball-row .bl-item-label {
+#bl-panel .bl-item .bl-item-label {
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-#bl-panel .bl-ball-row .bl-ops {
+#bl-panel .bl-item .bl-ops {
     flex-wrap: nowrap;
     white-space: nowrap;
     margin: 0;
@@ -607,7 +624,7 @@ body.bl-qr-hover-show.bl-qr-height-auto #send_form:hover #qr--bar:not(:empty):no
     overflow: hidden;
     text-overflow: ellipsis;
 }
-#bl-panel .bl-ball-row .bl-check {
+#bl-panel .bl-item .bl-check {
     width: auto;
     min-width: 0;
     margin: 0;
@@ -615,7 +632,14 @@ body.bl-qr-hover-show.bl-qr-height-auto #send_form:hover #qr--bar:not(:empty):no
     min-height: 34px;
 }
 @media (max-width: 360px) {
-    #bl-panel .bl-item.bl-ball-row { gap: 3px; padding-inline: 2px; }
+    #bl-panel .bl-item { gap: 3px; padding-inline: 2px; }
     #bl-panel .bl-ball-row .bl-btn { width: 32px; }
-    #bl-panel .bl-ball-row .bl-check { padding-inline: 2px; }
+    #bl-panel .bl-item .bl-check { padding-inline: 2px; }
+}
+
+#bl-panel .bl-item .bl-ops { display: flex; align-items: center; }
+#bl-panel .bl-item .bl-ops > * { flex: none; }
+#bl-panel .bl-rowbox { box-sizing: border-box; min-width: 0; }
+@media (max-width: 360px) {
+    #bl-panel .bl-item .bl-op:not(.bl-op-wide) { width: 30px; }
 }
