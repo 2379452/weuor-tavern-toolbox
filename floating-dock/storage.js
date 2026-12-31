@@ -32,7 +32,7 @@ export function createStorage({ S, ctx, clamp, uid, bindApiItem, lines }) {
         const raw = store() || {};
         const s = Object.assign({}, DEFAULTS, raw);
         s.enabled = raw.enabled !== false;
-        s.drawerPosition = ['right','button','center'].includes(raw.drawerPosition) ? raw.drawerPosition : 'left';
+        s.drawerPosition = ['left','button','center'].includes(raw.drawerPosition) ? raw.drawerPosition : 'right';
         s.shortcut = raw.shortcut === 'menu' ? 'menu' : 'qr';
         // Beta 2–4 used source/key rows for QR and wand buttons. Their original
         // layout is kept separately. Do not convert these rows to hidden rules.

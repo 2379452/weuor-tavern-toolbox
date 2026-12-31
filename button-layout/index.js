@@ -4,7 +4,7 @@ export function installLayout(dock) {
   if (window.ButtonLayout?.integrated) return;
 
   const EXT_ID = 'button-layout';
-  const VERSION = '0.2.0-beta.9';
+  const VERSION = '0.2.0-beta.10';
   const LS_KEY = 'button-layout:config';
   const MENU_ENTRY_ID = 'bl-ext-menu-item';
   const layoutKey = 'weuor-tavern-toolbox:button-layout';
@@ -804,7 +804,7 @@ export function installLayout(dock) {
       }
       choice('收纳盒入口','shortcut',[['qr','快捷回复栏'],['menu','魔杖菜单']],dock.shortcut.setSlot);
       choice('抽屉位置','drawerPosition',[
-        ['left','左下角 · 向上展开'],['center','居中 · 向上展开'],['button','跟随按钮 · 向上展开'],['right','右侧 · 向下展开']
+        ['left','左下角 · 向上展开'],['center','居中 · 向上展开'],['button','跟随按钮 · 向上展开'],['right','右侧 · 向上展开']
       ],value => dock.setOption('drawerPosition',value));
       const toggle = (name, value, fn) => {
         const button = h('button','bl-btn',name + (value ? ' · 开' : ' · 关'));

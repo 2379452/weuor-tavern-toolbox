@@ -1,17 +1,17 @@
 import { createShortcut, protectedNode } from './shortcut.js';
-import { createRegistry } from './registry.js?v=0.2.0-beta.9';
-import { createStorage } from './storage.js?v=0.2.0-beta.9';
+import { createRegistry } from './registry.js?v=0.2.0-beta.10';
+import { createStorage } from './storage.js?v=0.2.0-beta.10';
 import { createMotion } from './motion.js';
 import { createInteraction } from './interaction.js';
 import { createDialogue } from './dialogue.js';
 import { createVoice } from './voice.js';
-import { installStyles } from './styles.js?v=0.2.0-beta.9';
+import { installStyles } from './styles.js?v=0.2.0-beta.10';
 // 收纳盒 · 工具箱模块
 if (!window.FloatingDock) {
     installStyles();
 
 /* 收纳盒 Floating Dock v1.9.3 · for SillyTavern / TauriTavern
- * 一个能贴边隐藏的球：点一下向下伸出被收纳的悬浮球，最底下是它自己的设置。
+ * 一个能贴边隐藏的球：点一下向上展开被收纳的悬浮球，最底下是它自己的设置。
  * 设计原则：不碰别人的代码，只做「隐藏 + 代理点击」。
  */
 (function () {
@@ -26,10 +26,10 @@ if (!window.FloatingDock) {
     if (window.__fdLoaded) return;
     window.__fdLoaded = true;
 
-    const VERSION = '2.0.0-beta.9';
+    const VERSION = '2.0.0-beta.10';
     const hasDragon = window.__weuorFeatures?.dragon !== false;
     const hasDock = window.__weuorFeatures?.dock !== false;
-    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.9').then(
+    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.10').then(
         module => ({module}), error => ({error})) : null;
     const ADOPT_CLASS = 'fd-adopted';
 
@@ -1022,17 +1022,16 @@ if (!window.FloatingDock) {
         }
         const b = mode === 'button' ? S.els.shortcut?.getBoundingClientRect() : null;
         const anchored = b?.width && b.height && b.bottom > y && b.top < bottom;
-        const up = mode !== 'right';
         const left = mode === 'left' ? x+12 : mode === 'right' ? right-12-width :
             anchored ? b.left+(b.width-width)/2 : (x+right-width)/2;
-        const edge = up ? Math.min(limit,anchored ? b.top : bottom)-8 : y+12;
-        const space = up ? edge-y-8 : limit-edge-8;
+        const edge = Math.min(limit, anchored ? b.top : bottom)-8;
+        const space = edge-y-8;
         p.style.width = width+'px';
         p.style.left = clamp(left,x+8,right-width-8)+'px';
         p.style.maxHeight = Math.max(0,Math.min(560,space))+'px';
-        p.style.top = Math.max(y+8,up ? edge-p.offsetHeight : edge)+'px';
-        p.style.transformOrigin = up ? 'bottom center' : 'top center';
-        p.style.setProperty('--fd-slide',up ? '8px' : '-8px');
+        p.style.top = Math.max(y+8,edge-p.offsetHeight)+'px';
+        p.style.transformOrigin = 'bottom center';
+        p.style.setProperty('--fd-slide','8px');
     }
 
     function renderPanel() {
@@ -1799,4 +1798,3 @@ if (!window.FloatingDock) {
     API.layoutReady.catch(error => console.error('[收纳盒] 排版组件启动失败', error));
 })();
 }
-
