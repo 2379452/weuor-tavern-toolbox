@@ -1,12 +1,12 @@
-import { buffered, foregroundClock, holdDrag } from '../core/controls.js?v=0.2.0-beta.12';
+import { buffered, foregroundClock, holdDrag } from '../core/controls.js?v=0.2.1';
 import { createShortcut, protectedNode } from './shortcut.js';
-import { createRegistry } from './registry.js?v=0.2.0-beta.12';
-import { createStorage } from './storage.js?v=0.2.0-beta.12';
+import { createRegistry } from './registry.js?v=0.2.1';
+import { createStorage } from './storage.js?v=0.2.1';
 import { createMotion } from './motion.js';
 import { createInteraction } from './interaction.js';
 import { createDialogue } from './dialogue.js';
 import { createVoice } from './voice.js';
-import { installStyles } from './styles.js?v=0.2.0-beta.12';
+import { installStyles } from './styles.js?v=0.2.1';
 // 收纳盒 · 工具箱模块
 if (!window.FloatingDock) {
     installStyles();
@@ -27,10 +27,10 @@ if (!window.FloatingDock) {
     if (window.__fdLoaded) return;
     window.__fdLoaded = true;
 
-    const VERSION = '2.0.0-beta.12';
+    const VERSION = '0.2.1';
     const hasDragon = window.__weuorFeatures?.dragon !== false;
     const hasDock = window.__weuorFeatures?.dock !== false;
-    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.12').then(
+    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.1').then(
         module => ({module}), error => ({error})) : null;
     const ADOPT_CLASS = 'fd-adopted';
 
@@ -1829,7 +1829,7 @@ if (!window.FloatingDock) {
         async showDragonSettings(host) {
             await API.ready;
             if (!hasDragon || host.hidden) return;
-            const {mountDragonSettings} = await import('./dragon-settings.js?v=0.2.0-beta.12');
+            const {mountDragonSettings} = await import('./dragon-settings.js?v=0.2.1');
             if (!host.hidden) mountDragonSettings(host, {
                 S, el, clamp, applyHidden, save, applyOpacity, applyRootPos, positionPanel,
                 tuck, untuck, checkRow, resetMood, notices, showNotice, sliderRow,

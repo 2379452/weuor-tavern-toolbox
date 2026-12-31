@@ -53,6 +53,7 @@ await new Promise(r=>setTimeout(r,400))
 if(flags!=='00')await FloatingDock.ready
 if(flags[0]==='1')await FloatingDock.layoutReady
 const panel=host.children[0],center=panel.querySelector('.weuor-center'),list=panel.querySelector('.weuor-controls').children
+assert.ok(panel.innerHTML.includes("<b>酒馆工具箱</b>"))
 const cb=list[0].children[0]
 assert.doesNotMatch(center.innerHTML,/开关方案与备份|台词 API|data-(save|apply|import|export|api)/)
 assert.match(center.innerHTML,/data-undo/)

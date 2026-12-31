@@ -1,11 +1,11 @@
-import { buffered, holdDrag, moveReply } from '../core/controls.js?v=0.2.0-beta.12';
+import { buffered, holdDrag, moveReply } from '../core/controls.js?v=0.2.1';
 import { ownKey } from '../floating-dock/shortcut.js';
 // Layout editor and compatibility API. The dock owns discovery and the mixed drawer.
 export function installLayout(dock) {
   if (window.ButtonLayout?.integrated) return;
 
   const EXT_ID = 'button-layout';
-  const VERSION = '0.2.0-beta.12';
+  const VERSION = '0.2.1';
   const LS_KEY = 'button-layout:config';
   const MENU_ENTRY_ID = 'bl-ext-menu-item';
   const layoutKey = 'weuor-tavern-toolbox:button-layout';
