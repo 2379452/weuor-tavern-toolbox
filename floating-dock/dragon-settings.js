@@ -37,7 +37,7 @@ export function mountDragonSettings(host, { S, el, clamp, applyHidden, save, app
             S.settings.opacity = val;
             opacityVal.textContent = Math.round(val * 100) + '%';
             applyOpacity();
-            save();
+            save(true);
         });
         opacityRow.append(opacityLabel, opacityInput, opacityVal);
         content.append(opacityRow);
@@ -64,8 +64,7 @@ export function mountDragonSettings(host, { S, el, clamp, applyHidden, save, app
             S.settings.size = val;
             sizeVal.textContent = val + 'px';
             applyRootPos();
-            if (S.els.panel && S.els.panel.classList.contains('is-open')) positionPanel();
-            save();
+            save(true);
         });
         sizeRow.append(sizeLabel, sizeInput, sizeVal);
         content.append(sizeRow);

@@ -95,7 +95,7 @@ body.bl-qr-height-auto #qr--bar:not(:empty) {
 }
 /* Fold the entire QR bar, including the drawer shortcut when placed
  * in this bar. Nodes and saved hide/order rules remain untouched. */
-body.bl-qr-hover-show:not(.bl-qr-expanded) #qr--bar {
+body.bl-qr-hover-show:not(.bl-qr-expanded) #qr--bar:not(.bl-has-pins) {
     display: none !important;
 }
 body.bl-qr-hover-show.bl-qr-expanded:not(.bl-qr-height-auto):not(.bl-qr-height-fixed) #qr--bar:not(:empty) {
@@ -640,4 +640,53 @@ body.bl-qr-hover-show.bl-qr-expanded:not(.bl-qr-height-auto):not(.bl-qr-height-f
 #bl-panel .bl-rowbox { box-sizing: border-box; min-width: 0; }
 @media (max-width: 360px) {
     #bl-panel .bl-item .bl-op:not(.bl-op-wide) { width: 30px; }
+}
+
+body.bl-qr-hover-show:not(.bl-qr-expanded) #qr--bar.bl-has-pins :is(.qr--button:not(.bl-pinned), .bl-break) {
+    display: none !important;
+}
+body.bl-qr-hover-show:not(.bl-qr-expanded) #qr--bar.bl-has-pins > .qr--buttons:not(:has(.bl-pinned)) {
+    display: none !important;
+}
+#bl-panel .bl-delay { width: 5em; font: inherit; color: inherit; }
+#bl-panel .bl-pin[aria-pressed=true] { background: #7754b9; color: white; }
+#bl-panel .bl-edit-name { text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+#bl-panel .bl-toolbar, #bl-panel .bl-options { flex-shrink: 0; }
+#bl-panel .bl-list { min-height: 92px; }
+#bl-panel { overflow-y: auto; }
+#bl-panel .wt-grip, #fd-panel .wt-grip {
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    cursor: grab;
+}
+#bl-panel .wt-held, #fd-panel .wt-held { opacity: .55; cursor: grabbing; }
+#bl-panel .wt-target, #fd-panel .wt-target { outline: 2px solid #a48de5; outline-offset: -2px; }
+#fd-panel .fd-group {
+    font-size: 11px;
+    color: var(--fd-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+    width: 100%;
+    flex: none;
+}
+#fd-panel[data-columns="2"] .fd-view-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    grid-auto-rows: max-content;
+    justify-items: center;
+    align-content: start;
+}
+#fd-panel[data-columns="2"] :is(.fd-group,.fd-dock-empty,.fd-dock-sep) { grid-column: 1 / -1; }
+#fd-panel .fd-dock-ico { max-width: 100%; white-space: nowrap; overflow: hidden; }
+@media (max-width: 400px) {
+    #bl-panel .bl-item .bl-op:not(.bl-op-wide) { width: 28px; padding-inline: 0; }
+    #bl-panel .bl-item .bl-ops { gap: 2px; }
+    #bl-panel .bl-rowbox { padding-inline: 3px; }
+}
+@media (max-height: 570px) {
+    #bl-panel { max-height: 94dvh; top: auto; bottom: 0; }
+    #bl-panel .bl-options, #bl-panel .bl-toolbar { max-height: 24dvh; overflow-y: auto; }
 }

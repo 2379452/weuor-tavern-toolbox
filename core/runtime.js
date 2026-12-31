@@ -35,10 +35,10 @@ export function createButtonObserver() {
     const listeners = new Set();
     const observer = new MutationObserver(records => {
         const changes = records.filter(({ target, addedNodes, removedNodes }) => {
-            if (target.closest('#chat, #fd-root, #bl-panel, #weuor-toolbox')) return false;
+            if (target.closest('#chat, #fd-root, #fd-panel, #bl-panel, #weuor-toolbox')) return false;
             for (const nodes of [addedNodes, removedNodes]) {
                 for (const node of nodes) {
-                    if (node.nodeType === 1 && !node.matches('.bl-break, #fd-root, #bl-panel, #chat')) return true;
+                    if (node.nodeType === 1 && !node.matches('.bl-break, #fd-root, #fd-panel, #bl-panel, #chat')) return true;
                 }
             }
             return false;
@@ -49,9 +49,16 @@ export function createButtonObserver() {
             catch (error) { console.error('[酒馆工具箱] 按钮监听失败', error); }
         }
     });
+    const restart = () => {
+        if (listeners.size && !document.hidden)
+            observer.observe(document.body, { childList:true, subtree:true });
+    };
+    document.addEventListener('visibilitychange', () => document.hidden ? observer.disconnect() : restart());
+    window.addEventListener('pagehide', () => observer.disconnect());
+    window.addEventListener('pageshow', restart);
     return listener => {
-        if (!listeners.size) observer.observe(document.body, { childList: true, subtree: true });
         listeners.add(listener);
+        if (listeners.size === 1) restart();
         return () => {
             listeners.delete(listener);
             if (!listeners.size) observer.disconnect();

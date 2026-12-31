@@ -1,10 +1,11 @@
+import { buffered, holdDrag, moveReply } from '../core/controls.js?v=0.2.0-beta.12';
 import { ownKey } from '../floating-dock/shortcut.js';
 // Layout editor and compatibility API. The dock owns discovery and the mixed drawer.
 export function installLayout(dock) {
   if (window.ButtonLayout?.integrated) return;
 
   const EXT_ID = 'button-layout';
-  const VERSION = '0.2.0-beta.11';
+  const VERSION = '0.2.0-beta.12';
   const LS_KEY = 'button-layout:config';
   const MENU_ENTRY_ID = 'bl-ext-menu-item';
   const layoutKey = 'weuor-tavern-toolbox:button-layout';
@@ -79,7 +80,7 @@ export function installLayout(dock) {
     if (title) return 'title:' + title;
     const cls = String(el.className || '')
       .split(/\s+/)
-      .filter((name) => name && name !== HIDDEN_CLS)
+      .filter((name) => name && name !== HIDDEN_CLS && name !== 'bl-pinned')
       .slice(0, 2)
       .join('.');
     return 'class:' + cls;
@@ -97,10 +98,12 @@ export function installLayout(dock) {
       version: VERSION,
       enabled: true,
       containers: {
-        qr: { rows: [], hidden: [] },
+        qr: { rows: [], hidden: [], pinned: [] },
         menu: { rows: [], hidden: [] },
       },
       balls: { hidden: [] },
+      qrProfiles: Object.create(null),
+      qrDelay: 0,
       qrHoverShow: false,
       qrHeightEnabled: false,
       qrHeight: 30,
@@ -171,6 +174,13 @@ export function installLayout(dock) {
         base.containers[id].hidden = stringList(src.hidden).filter(k => !ownKey(k));
       }
       if (saved.balls) base.balls.hidden = stringList(saved.balls.hidden).filter(k => !ownKey(k));
+      base.qrDelay = delayValue(saved.qrDelay);
+      base.containers.qr.pinned = stringList(saved.containers?.qr?.pinned);
+      for (const [key,data] of Object.entries(saved.qrProfiles || {})) {
+        if (!data || !key.startsWith('avatar:')) continue;
+        base.qrProfiles[key] = { active:data.active === true, rows:sanitizeRows(data.rows),
+          hidden:stringList(data.hidden).filter(k => !ownKey(k)), pinned:stringList(data.pinned) };
+      }
       base.qrHoverShow = saved.qrHoverShow === true;
       base.qrHeightEnabled = saved.qrHeightEnabled === true;
       base.qrHeight = qrHeightValue(saved.qrHeight);
@@ -202,7 +212,8 @@ export function installLayout(dock) {
       });
   }
 
-  function save() {
+  const save = buffered(writeSettings);
+  function writeSettings() {
     store()[EXT_ID] = cfg;
     try {
       localStorage.setItem(LS_KEY, JSON.stringify(cfg));
@@ -236,6 +247,21 @@ export function installLayout(dock) {
   const ballEls = new Map(); // key -> 最近一次见到的元素（藏起来之后就扫不到了，得靠它记住）
 
   /* ============================== 收集 / 规划 ============================== */
+
+  function delayValue(value) {
+    return Math.min(5000, Math.max(0, Math.round(Number(value) || 0)));
+  }
+
+  function cardKey() {
+    const ctx = getCtx();
+    const avatar = ctx?.characters?.[ctx.characterId]?.avatar;
+    return avatar && ctx.groupId == null ? 'avatar:' + avatar : '';
+  }
+
+  function container(id) {
+    const profile = id === 'qr' && cfg.qrProfiles[cardKey()];
+    return profile?.active ? profile : cfg.containers[id];
+  }
 
   function collect(target) {
     const root = target.root();
@@ -279,10 +305,13 @@ export function installLayout(dock) {
 
   function setPlacement(source, key, mode) {
     if (!Object.hasOwn(TARGETS,source) || ownKey(key)) return false;
-    const conf = cfg.containers[source];
+    const conf = container(source);
     if (mode !== 'original' && mode !== 'hidden') return false;
     conf.hidden = conf.hidden.filter(k => k !== key);
-    if (mode === 'hidden') conf.hidden.push(key);
+    if (mode === 'hidden') {
+      conf.hidden.push(key);
+      if (source === 'qr') conf.pinned = conf.pinned.filter(k => k !== key);
+    }
     commit();
     return true;
   }
@@ -306,7 +335,7 @@ export function installLayout(dock) {
 
   function placement(source, key) {
     if (ownKey(key)) return h('span','bl-check','抽屉入口');
-    return checkAction(labelOf(key),'隐藏',cfg.containers[source].hidden.includes(key),
+    return checkAction(labelOf(key),'隐藏',container(source).hidden.includes(key),
       checked => setPlacement(source,key,checked ? 'hidden' : 'original'));
   }
 
@@ -322,7 +351,12 @@ export function installLayout(dock) {
     }
 
     const { rows, rest } = buildRows(items, conf);
-    if (rest.length) rows.push(rest);
+    if (rest.length) {
+      rows.push(rest);
+      // Persist new keys only when a custom layout exists. Missing keys stay in place.
+      conf.rows.push(rest.map(keyOf));
+      save(true);
+    }
     root.classList.add('bl-qr-layout');
 
     // 只改 flex order + 断行占位，绝不把按钮搬出它自己的容器：
@@ -354,13 +388,23 @@ export function installLayout(dock) {
     const got = collect(target);
     if (!got) return;
     const { root, items } = got;
-    const conf = cfg.containers[target.id];
+    const conf = container(target.id);
     const hidden = new Set(cfg.enabled ? conf.hidden : []);
+    const pinned = new Set(cfg.enabled ? conf.pinned : []);
+    let hasPins = false;
     for (const el of items) {
       const key = keyOf(el);
+      if (target.id === 'qr') {
+        const pin = pinned.has(key) && !hidden.has(key);
+        el.classList.toggle('bl-pinned', pin);
+        if (pin) hasPins = true;
+      }
       el.classList.toggle(HIDDEN_CLS, !ownKey(key) && hidden.has(key));
     }
-    if (target.id === 'qr') applyQrOrder(root, items, cfg.enabled ? conf : {rows:[]});
+    if (target.id === 'qr') {
+      root.classList.toggle('bl-has-pins',hasPins);
+      applyQrOrder(root, items, cfg.enabled ? conf : {rows:[]});
+    }
   }
 
   /* ============================== 悬浮球 ============================== */
@@ -481,12 +525,36 @@ export function installLayout(dock) {
   let qrLastTouchInside = false;
   const inComposer = node => !!node?.closest?.('#send_form, #qr--bar');
   const inDrawer = node => !!node?.closest?.('#fd-qr, #fd-panel');
+  let foldTimer;
   function syncQrExpanded() {
     const expanded = cfg?.enabled && cfg.qrHoverShow &&
       (qrTouchMode ? qrTouchOpen : qrPointerInside || qrFocusInside);
-    document.body?.classList.toggle(QR_EXPANDED_CLASS, !!expanded);
+    const classes = document.body?.classList;
+    if (!expanded && cfg.enabled && cfg.qrHoverShow && cfg.qrDelay && classes?.contains(QR_EXPANDED_CLASS)) {
+      if (!foldTimer) foldTimer = setTimeout(() => {
+        foldTimer = null;
+        classes.remove(QR_EXPANDED_CLASS);
+        const root = TARGETS.qr.root();
+        if (root) root.scrollTop = 0;
+      }, cfg.qrDelay);
+      return;
+    }
+    clearTimeout(foldTimer);
+    foldTimer = null;
+    if (!expanded && classes?.contains(QR_EXPANDED_CLASS)) {
+      const root = TARGETS.qr.root();
+      if (root) root.scrollTop = 0;
+    }
+    classes?.toggle(QR_EXPANDED_CLASS, !!expanded);
   }
   function watchQrInteraction() {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) return;
+      clearTimeout(foldTimer);
+      foldTimer = null;
+      qrTouchOpen = qrPointerInside = qrFocusInside = false;
+      document.body.classList.remove(QR_EXPANDED_CLASS);
+    });
     const isMouse = ev => ev.pointerType === 'mouse';
     const mouseAt = node => {
       // Keep the expanded composer stable while crossing into its drawer.
@@ -594,14 +662,14 @@ export function installLayout(dock) {
   }
 
   function ensureRows(id) {
-    const conf = cfg.containers[id];
+    const conf = container(id);
     if (TARGETS[id].layout && !conf.rows.length) conf.rows = baselineRows(id);
     return conf.rows;
   }
 
   function rescanQr() {
     const got = collect(TARGETS.qr);
-    const conf = cfg.containers.qr;
+    const conf = container('qr');
     const items = got?.items || [];
     // 与实际排版共用逐个匹配的队列，同名按钮只补超出历史数量的部分。
     const { rest } = buildRows(items, conf);
@@ -630,7 +698,7 @@ export function installLayout(dock) {
   }
 
   function moveItem(r, c, dir) {
-    const rows = cfg.containers[activeTab].rows;
+    const rows = container(activeTab).rows;
     const row = rows[r];
     if (!row || row[c] === undefined) return;
     if (dir < 0) {
@@ -651,7 +719,7 @@ export function installLayout(dock) {
   }
 
   function toggleBreak(r, c) {
-    const rows = cfg.containers[activeTab].rows;
+    const rows = container(activeTab).rows;
     const row = rows[r];
     if (!row) return;
     if (c >= row.length - 1) {
@@ -665,26 +733,27 @@ export function installLayout(dock) {
   }
 
   function dropKey(key, r, c) {
-    const conf = cfg.containers[activeTab];
+    const conf = container(activeTab);
     conf.rows[r].splice(c, 1);
     if (!conf.rows[r].length) conf.rows.splice(r, 1);
     if (!conf.rows.some(row => row.includes(key))) {
       conf.hidden = conf.hidden.filter((k) => k !== key);
+      conf.pinned = conf.pinned.filter(k => k !== key);
     }
     commit();
   }
 
   function mergeAll() {
     if (!TARGETS[activeTab]?.layout) return;
-    const got = collect(TARGETS[activeTab]);
-    const keys = (got?.items || []).map(keyOf);
-    cfg.containers[activeTab].rows = keys.length ? [keys] : [];
+    const keys = ensureRows(activeTab).flat();
+    container(activeTab).rows = keys.length ? [keys] : [];
     commit();
   }
 
   function resetCurrent() {
-    cfg.containers[activeTab].rows = [];
-    cfg.containers[activeTab].hidden = [];
+    container(activeTab).rows = [];
+    container(activeTab).hidden = [];
+    if (activeTab === 'qr') container('qr').pinned = [];
     commit();
     toast('已还原「' + TARGETS[activeTab].label + '」');
   }
@@ -806,6 +875,7 @@ export function installLayout(dock) {
       choice('抽屉位置','drawerPosition',[
         ['left','左下角 · 向上展开'],['center','居中 · 向上展开'],['button','跟随按钮 · 向上展开'],['right','右侧 · 向上展开']
       ],value => dock.setOption('drawerPosition',value));
+      choice('抽屉列数','columns',[['1','单列'],['2','双列'],['auto','自动']], v => dock.setOption('columns',v));
       const toggle = (name, value, fn) => {
         const button = h('button','bl-btn',name + (value ? ' · 开' : ' · 关'));
         button.type = 'button';
@@ -898,9 +968,32 @@ export function installLayout(dock) {
     row.append(range, value);
     sub.append(toggles, row);
 
+    const delay = h('label','bl-option','收起延迟（毫秒）');
+    const field = h('input','bl-delay');
+    field.type = 'number';
+    field.min = '0';
+    field.max = '5000';
+    field.value = cfg.qrDelay;
+    field.addEventListener('change', () => {
+      cfg.qrDelay = delayValue(field.value);
+      field.value = cfg.qrDelay;
+      clearTimeout(foldTimer);
+      foldTimer = null;
+      syncQrExpanded();
+      save();
+    });
+    delay.append(field);
+    const card = cardKey();
+    const personal = checkAction('当前角色','独立布局',!!cfg.qrProfiles[card]?.active, checked => {
+      if (!card || card !== cardKey()) return renderPanel();
+      const data = cfg.qrProfiles[card] ||= JSON.parse(JSON.stringify(cfg.containers.qr));
+      data.active = checked;
+      commit();
+    }, !card);
+    personal.title = card ? '分别保存当前角色的排序、分行、隐藏和固定。关闭后恢复全局布局。' : '请打开单人角色卡';
     box.append(
-      label,
-      h('span', 'bl-option-hint', '栏高可独立设置。固定高度下可滚动查看其他行，自动高度会显示全部行。'),
+      label, delay, personal,
+      h('span', 'bl-option-hint', '长按名称拖动排序，拖到行尾可另起一行。固定项在收起后仍显示。'),
       sub,
     );
     syncOptionControls();
@@ -931,7 +1024,7 @@ export function installLayout(dock) {
 
   /** 不参与分行的容器（魔杖菜单）：只列条目 + 保留/收纳 */
   function renderFlatList(id) {
-    const conf = cfg.containers[id];
+    const conf = container(id);
     const got = collect(TARGETS[id]);
     const entries = got?.items || [];
     listEl.replaceChildren();
@@ -963,7 +1056,7 @@ export function installLayout(dock) {
     const id = activeTab;
     const map = itemIndex(id);
     const rows = ensureRows(id);
-    const conf = cfg.containers[id];
+    const conf = container(id);
     listEl.replaceChildren();
 
     if (!rows.length) {
@@ -983,10 +1076,36 @@ export function installLayout(dock) {
         if (info) info.count -= 1;
         const hidden = conf.hidden.includes(key);
         const item = h('div', 'bl-item' + (info ? '' : ' is-missing') + (hidden ? ' is-hidden' : ''));
-        item.append(itemName(info ? info.text : labelOf(key) + '（未找到）'));
+        const name = itemName(info ? info.text : labelOf(key) + '（未找到）');
+        item.dataset.replyRow = r;
+        item.dataset.replyCol = c;
+        holdDrag(name,'#bl-panel [data-reply-row]', (target,event) => {
+          if (container('qr') !== conf || rows[r]?.[c] !== key) return;
+          const dest = Number(target.dataset.replyRow);
+          const rect = target.getBoundingClientRect();
+          const slot = target.dataset.replyCol == null ? 'new' :
+            Number(target.dataset.replyCol) + Number(event.clientY >= rect.top + rect.height/2);
+          if (moveReply(rows,r,c,dest,slot)) commit();
+        });
+        item.append(name);
 
         const ops = h('div', 'bl-ops');
-        if (info) ops.append(placement(id,key));
+        if (info) {
+          const pin = h('button','bl-op bl-pin','固');
+          pin.type = 'button';
+          pin.title = '收起时固定显示';
+          pin.setAttribute('aria-pressed',String(conf.pinned.includes(key)));
+          pin.setAttribute('aria-label','固定 · '+info.text);
+          pin.onclick = () => {
+            if (conf.pinned.includes(key)) conf.pinned = conf.pinned.filter(k => k !== key);
+            else {
+              conf.hidden = conf.hidden.filter(k => k !== key);
+              conf.pinned.push(key);
+            }
+            commit();
+          };
+          ops.append(pin,placement(id,key));
+        }
         ops.append(
           opButton('up', '↑', '上移', { blR: String(r), blC: String(c), blKey: key }),
           opButton('down', '↓', '下移', { blR: String(r), blC: String(c), blKey: key }),
@@ -998,12 +1117,17 @@ export function installLayout(dock) {
       });
 
       const tail = h('div', 'bl-rowtail');
-      const tailBtn = opButton('break', '在后面断开一行', '', {
+      tail.dataset.replyRow = r;
+      const tailBtn = opButton('break', r === rows.length-1 ? '拖到这里另起一行' : '点击合并下一行 · 拖入另起一行', '', {
         blR: String(r),
         blC: String(row.length - 1),
         blKey: row[row.length - 1],
       });
       tailBtn.classList.add('bl-op-wide');
+      if (r === rows.length-1) {
+        tailBtn.style.pointerEvents = 'none';
+        tailBtn.tabIndex = -1;
+      }
       tail.append(tailBtn);
       box.append(tail);
       listEl.append(box);
@@ -1076,18 +1200,47 @@ export function installLayout(dock) {
   function renderDrawer() {
     listEl.replaceChildren();
     const all = dock.items;
-    listEl.append(h('div','bl-rowhead','抽屉顺序 · '+all.length));
+    listEl.append(h('div','bl-rowhead','抽屉顺序 · '+all.length+'　长按图标排序，点名称编辑分组'));
     if (!all.length) listEl.append(h('p','bl-empty','从下方选择悬浮球移入抽屉。'));
     all.forEach((entry,index) => {
       const row = h('div','bl-item bl-ball-row');
       const icon = h('button','bl-btn',entry.icon === '✦' ? entry.label.slice(0,1) : entry.icon);
       icon.type = 'button';
-      icon.title = '修改图标';
+      icon.title = '点击修改图标，长按拖动排序';
+      row.dataset.dockIndex = index;
+      holdDrag(icon, '#bl-panel [data-dock-index]', target => {
+        const dest = Number(target.dataset.dockIndex);
+        if (dock.items[index] !== entry || dest === index) return;
+        dock.move(entry, dest-index);
+        renderPanel();
+      });
       icon.onclick = () => {
         const next = window.prompt('设置图标',entry.icon);
-        if (next !== null) { entry.icon = next.trim() || '✦'; dock.changed(); renderPanel(); }
+        if (next !== null) { entry.custom = true; entry.icon = Array.from(next.trim()).slice(0,8).join('') || '✦'; dock.changed(); renderPanel(); }
       };
-      row.append(icon,itemName(entry.label));
+      const name = itemName(entry.label);
+      name.classList.add('bl-edit-name');
+      name.tabIndex = 0;
+      name.setAttribute('role','button');
+      if (entry.group) name.textContent = '〔'+entry.group+'〕'+entry.label;
+      name.onclick = () => {
+        const label = window.prompt('悬浮球名称', entry.label);
+        if (label == null || !label.trim()) return;
+        const group = window.prompt('分组名称（留空取消分组）',entry.group || '');
+        if (group == null) return;
+        entry.custom = true;
+        entry.label = Array.from(label.trim()).slice(0,48).join('');
+        const next = Array.from(group.trim()).slice(0,16).join('');
+        const changed = next !== entry.group;
+        entry.group = next;
+        const last = all.findLastIndex(v => v !== entry && v.group === next);
+        if (changed && next && last >= 0 && last !== index-1)
+          dock.move(entry,last-index + Number(index > last));
+        else dock.changed();
+        renderPanel();
+      };
+      name.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') name.click(); };
+      row.append(icon,name);
       const ops = h('div','bl-ops');
       for (const [label,step] of [['↑',-1],['↓',1]]) {
         const btn = h('button','bl-btn',label);
@@ -1204,7 +1357,7 @@ export function installLayout(dock) {
   function onPanelInput(ev) {
     if (!ev.target.matches('input[data-bl-act="qr-height"]')) return;
     cfg.qrHeight = qrHeightValue(ev.target.value);
-    save();
+    save(true);
     applyQrHoverShow();
     if (!panel) return;
     const value = panel.querySelector('.bl-qr-height-value');
@@ -1254,17 +1407,7 @@ export function installLayout(dock) {
     if (window.__weuorWatchButtons) window.__weuorWatchButtons(onChanges);
     else new MutationObserver(onChanges).observe(document.body, { childList: true, subtree: true });
 
-    setInterval(() => {
-      if (document.hidden) return;
-      ensureMenuEntry();
-      if (cfg && (cfg.enabled || dock.enabled)) applyAll();
-    }, 15000);
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) {
-        ensureMenuEntry();
-        schedule('all');
-      }
-    });
+
   }
 
   /* ============================== 启动 ============================== */
@@ -1273,7 +1416,9 @@ export function installLayout(dock) {
     cfg = loadCfg();
     if (localStorage.getItem(layoutKey) === 'off') cfg.enabled = false;
     dock.attach({
-      syncBalls, apply:applyAll, refresh:renderPanel,
+      syncBalls, apply:applyAll, chatChanged: () => schedule('all'),
+      maintain() { ensureMenuEntry(); if (cfg.enabled || dock.enabled) applyAll(); },
+      refresh() { if (activeTab === 'drawer') renderPanel(); },
       hasHiddenBalls: () => cfg.enabled && cfg.balls.hidden.length > 0,
       claim(node,origin) {
         const key = ballCache.find(b => b.candidate.el === node || b.el === origin)?.key;
@@ -1318,13 +1463,13 @@ export function installLayout(dock) {
     },
     setRows(id, rows) {
       if (!TARGETS[id]?.layout) return;
-      cfg.containers[id].rows = sanitizeRows(rows);
+      container(id).rows = sanitizeRows(rows);
       save();
       applyAll();
       if (panel && !panel.hidden) renderPanel();
     },
     reset(id) {
-      cfg.containers[id] = { rows: [], hidden: [] };
+      Object.assign(container(id), { rows: [], hidden: [], pinned: [] });
       save();
       applyAll();
     },

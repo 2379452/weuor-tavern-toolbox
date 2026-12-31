@@ -6,7 +6,11 @@ class E {
  insertAdjacentHTML(){}
  getContext(){return {}}
  cloneNode(){return new E()}
- insertBefore(){}
+ insertBefore(node,ref){
+  this.children=this.children.filter(e=>e!==node)
+  this.children.splice(ref?this.children.indexOf(ref):this.children.length,0,node)
+  node.parentElement=this
+ }
  style={setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}}
  dataset={}
  classes=new Set()
@@ -21,7 +25,7 @@ class E {
  setAttribute(k,v){this[k]=v}
  getAttribute(k){return this[k]}
  removeAttribute(){}
- remove(){}
+ remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(e=>e!==this)}
  listeners={}
  addEventListener(type,fn){this.listeners[type]=fn}
  closest(){return null}
@@ -35,8 +39,8 @@ const viewportEvents=new Map(), frames=[]
 const docListeners=new Map();
 const map=new Map(),host=new E(),c={extensionSettings:{},characterId:0,characters:[{avatar:'A.png'}]}
 Object.assign(globalThis,{window:globalThis,HTMLElement:E,Element:E,Node:E,Image:E,innerWidth:360,innerHeight:740,
- document:{createElement:tag=>Object.assign(new E(),{tag}),createTextNode:x=>x,head:new E(),body:new E(),documentElement:new E(),getElementById:()=>null,querySelector:s=>s.startsWith('#extensions_settings2')?host:null,querySelectorAll:()=>[],addEventListener(type,fn){if(!docListeners.has(type))docListeners.set(type,[]);docListeners.get(type).push(fn)}},
- addEventListener(type,fn){viewportEvents.set(type,fn)},matchMedia:()=>({matches:false,addEventListener(){}}),requestAnimationFrame:()=>1,
+ document:{removeEventListener(){},createElement:tag=>Object.assign(new E(),{tag}),createTextNode:x=>x,head:new E(),body:new E(),documentElement:new E(),getElementById:()=>null,querySelector:s=>s.startsWith('#extensions_settings2')?host:null,querySelectorAll:()=>[],addEventListener(type,fn){if(!docListeners.has(type))docListeners.set(type,[]);docListeners.get(type).push(fn)}},
+ removeEventListener(){},addEventListener(type,fn){viewportEvents.set(type,fn)},matchMedia:()=>({matches:false,addEventListener(){}}),requestAnimationFrame:()=>1,
  MutationObserver:class{observe(){} disconnect(){}},SillyTavern:{getContext:()=>c},
  localStorage:{getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}})
 const cfg=profiles(modules.map(m=>m[0])),data=cfg.snapshot()
@@ -125,6 +129,22 @@ if (flags[0]==='1') {
  assert(!texts(content).some(t=>t?.endsWith(' · 悬浮球')))
  assert(texts(content).includes('点选收纳'))
  const drawer=fd._state.els.panel
+ const view=fd._state.els.viewList
+ fd.openPanel()
+ const stable=[...view.children]
+ assert.equal(stable.length,4)
+ view.scrollTop=45
+ for(let i=0;i<20;i++){fd.closePanel();fd.openPanel()}
+ assert(stable.every((node,i)=>node===view.children[i]))
+ assert.equal(view.scrollTop,45)
+ const columns=toolbar.children[2].children[0]
+ columns.value='2'
+ columns.listeners.change()
+ assert.equal(drawer.style.width,'112px')
+ assert.equal(drawer.dataset.columns,'2')
+ columns.value='1'
+ columns.listeners.change()
+ assert.equal(drawer.style.width,'62px')
  const originalById=document.getElementById
  let qrTop=610
  document.getElementById=id=>['qr--bar','send_form','send_textarea'].includes(id)?{
@@ -228,6 +248,8 @@ if (flags[0]==='1') {
  api.open('qr')
  const extra=el('new','新按钮')
  qr.children.push(extra)
+ api.apply()
+ assert.deepEqual(api.getConfig().containers.qr.rows,[['id:other'],['id:reply'],['id:new']])
  activate('rescan')
  activate('rescan')
  assert.deepEqual(api.getConfig().containers.qr.rows,[['id:other'],['id:reply'],['id:new']])
@@ -290,6 +312,39 @@ if (flags[0]==='1') {
  assert(fresh.classList.contains('bl-hidden'))
  check('隐藏 · reply',false)
  assert(!fresh.classList.contains('bl-hidden'))
+ const options=manager.querySelector('.bl-options')
+ const personal=findCheck(options,'独立布局 · 当前角色')
+ personal.checked=true
+ personal.listeners.change()
+ const profile=api.getConfig().qrProfiles['avatar:A.png']
+ assert(profile.active)
+ const pin=findCheck(content,'固定 · '+extra.textContent)
+ pin.onclick()
+ assert(extra.classes.has('bl-pinned'))
+ assert(qr.classes.has('bl-has-pins'))
+ api.setRows('qr',[['id:new','id:reply','id:other']])
+ c.characterId=1
+ c.characters.push({avatar:'B.png'})
+ api.apply()
+ assert(!extra.classes.has('bl-pinned'))
+ assert.deepEqual(api.getConfig().containers.qr.rows,[['id:other'],['id:reply'],['id:new']])
+ c.characterId=0
+ api.apply()
+ assert(extra.classes.has('bl-pinned'))
+ assert.equal(extra.style.order,'0')
+ api.getConfig().qrDelay=30
+ api.setQrHoverShow(true)
+ emit('pointerdown',input,'touch')
+ emit('pointerdown',outside,'touch')
+ assert(expanded())
+ emit('pointerdown',input,'touch')
+ await new Promise(done=>setTimeout(done,50))
+ assert(expanded())
+ emit('pointerdown',outside,'touch')
+ await new Promise(done=>setTimeout(done,50))
+ assert(!expanded())
+ api.setQrHoverShow(false)
+ assert.deepEqual(JSON.parse(map.get('button-layout:config')).qrProfiles['avatar:A.png'].pinned,['id:new'])
  api.open('menu')
  check('隐藏 · wand',true)
  assert(wand.classList.contains('bl-hidden'))
@@ -301,8 +356,41 @@ if (flags[0]==='1') {
  activate('adopt-all')
  assert.equal(saves,1)
  assert.equal(fd.items().length,2)
+ const answers=['新名称','工具']
+ globalThis.prompt=()=>answers.shift()
+ const firstItem=fd.items()[0]
+ findRow(content,firstItem.label).children[1].onclick()
+ assert.equal(saved.items[0].label,'新名称')
+ assert.equal(saved.items[0].group,'工具')
+ assert.equal(view.children[0].textContent,'工具')
  for(const item of fd.items())fd.release(item.id)
  assert.equal(fd.items().length,0)
+ const nodes=new Map()
+ const previousQuery=document.querySelector,previousAll=document.querySelectorAll
+ document.querySelector=s=>nodes.get(s)||previousQuery(s)
+ document.querySelectorAll=s=>nodes.has(s)?[nodes.get(s)]:previousAll(s)
+ function candidate(id){
+  const node=el(id,'标记')
+  node.title='工具插件'
+  node.className='sample-floating'
+  nodes.set('#'+id,node)
+  document.body.append(node)
+  return node
+ }
+ const v1=candidate('old')
+ const item=fd.adopt(v1)
+ v1.isConnected=false
+ nodes.delete('#old')
+ const v2=candidate('changed'),v3=candidate('duplicate')
+ fd.rescan()
+ assert.equal(item.selector,'#old')
+ v3.isConnected=false
+ nodes.delete('#duplicate')
+ fd.rescan()
+ assert.equal(item.selector,'#changed')
+ assert(v2.classes.has('fd-adopted'))
+ fd.release(item.id)
+ assert(!v2.classes.has('fd-adopted'))
 }
 console.log(flags,'PASS')
 process.exit()

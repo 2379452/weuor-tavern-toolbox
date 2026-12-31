@@ -17,13 +17,16 @@ function element(id, parentElement = null) {
 }
 const body = element('body'), qr = element('qr--bar', body), menu = element('extensionsMenu', body);
 const a = element('a', body), b = element('b', body);
+let visibility, disconnected = 0;
 let dispatch, observers = 0, full = 0;
 const timers = [], frames = [], applied = [], visited = [];
 const S = { ready: true, settings: { enabled: true, autoDiscover: true, ignored: [] },
     items: [], discovered: [], lastDeepScan: 0 };
 const ctx = vm.createContext({
-    performance, S, window: {}, document: { body, addEventListener() {} },
-    MutationObserver: class { constructor(fn) { dispatch = fn; } observe() { observers++; } },
+    performance, S, window: {addEventListener() {}},
+    document: { body, addEventListener(type, fn) { if (type === 'visibilitychange') visibility = fn; } },
+    ensureAdoptStyle() {}, hasDock:true, registry: {syncBalls() {}, refresh() {}, hasHiddenBalls:false},
+    MutationObserver: class { constructor(fn) { dispatch = fn; } observe() { observers++; } disconnect() { disconnected++; } },
     setInterval() {}, setTimeout(fn) { timers.push(fn); return timers.length; },
     requestAnimationFrame: fn => frames.push(fn), scheduled: false, panel: null,
     ensureMenuEntry() {}, applyAll: areas => applied.push([...areas]),
@@ -34,10 +37,11 @@ const ctx = vm.createContext({
 });
 const layout = 'button-layout/index.js', dock = 'floating-dock/index.js';
 vm.runInContext([
-    section('index.js', 'function createButtonObserver()', 'function start()'),
+    fs.readFileSync(__dirname + '/core/runtime.js', 'utf8').replaceAll('export ', ''),
     'window.__weuorWatchButtons = createButtonObserver();',
     section(layout, 'const dirtyAreas', 'function baselineRows'),
     section(layout, 'function watch()', 'function boot()'),
+    section(dock, 'function shouldScan()', 'function scanDeep('),
     section(dock, 'function performScan(', 'function tick()'),
     'watch(); startObserver(); performScan();'
 ].join('\n'), ctx);
@@ -61,10 +65,16 @@ dispatch([{target:body, addedNodes:[], removedNodes:[a]}]);
 timers.shift()();
 assert.equal(S.discovered.length, 1);
 assert.equal(S.discovered[0].el, b);
+dispatch([change(element('fd-panel',body), element('button'))]);
+assert.equal(timers.length + frames.length, 0);
 ctx.document.hidden = true;
+visibility();
+assert.equal(disconnected,1);
 dispatch([change(body, element('hidden'))]);
 assert.equal(timers.length, 0);
 ctx.document.hidden = false;
+visibility();
+assert.equal(observers,2);
 dispatch(Array.from({length:40}, (_,i) => change(body, element('n'+i))));
 timers.shift()();
 assert.equal(full, 1);

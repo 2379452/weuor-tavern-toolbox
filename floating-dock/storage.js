@@ -33,6 +33,7 @@ export function createStorage({ S, ctx, clamp, uid, bindApiItem, lines }) {
         const s = Object.assign({}, DEFAULTS, raw);
         s.enabled = raw.enabled !== false;
         s.drawerPosition = ['left','button','center'].includes(raw.drawerPosition) ? raw.drawerPosition : 'right';
+        s.columns = ['1','2','auto'].includes(raw.columns) ? raw.columns : '1';
         s.shortcut = raw.shortcut === 'menu' ? 'menu' : 'qr';
         // Beta 2–4 used source/key rows for QR and wand buttons. Their original
         // layout is kept separately. Do not convert these rows to hidden rules.
@@ -72,7 +73,7 @@ export function createStorage({ S, ctx, clamp, uid, bindApiItem, lines }) {
             builtin: false,
         }, d));
         for (const it of S.items) {
-            if (it.selector === '#addon-console-fab') {
+            if (!it.custom && it.selector === '#addon-console-fab') {
                 it.label = '世界简报';
                 if (!it.icon || it.icon === '✦' || it.icon === '打') it.icon = '🌍';
             }
@@ -92,6 +93,7 @@ export function createStorage({ S, ctx, clamp, uid, bindApiItem, lines }) {
     function save() {
         const st = store();
         if (st) {
+            st.columns = S.settings.columns;
             st.enabled = S.settings.enabled;
             st.drawerPosition = S.settings.drawerPosition;
             st.shortcut = S.settings.shortcut;
@@ -117,6 +119,9 @@ export function createStorage({ S, ctx, clamp, uid, bindApiItem, lines }) {
             st.autoCollapse = S.settings.autoCollapse;
             st.items = S.items.map((it) => ({
                 id: it.id,
+                group: it.group || '',
+                custom: !!it.custom,
+                identity: it.identity || '',
                 label: it.label,
                 icon: it.icon,
                 kind: it.kind,

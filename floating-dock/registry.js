@@ -36,6 +36,12 @@ export function createRegistry({S, save, renderPanel, removeItem, adopt, adoptMa
                 hostSelector:candidate.hostSelector || ''});
         },
         setOption(key,value) {
+            if (key === 'columns' && ['1','2','auto'].includes(value)) {
+                S.settings.columns = value;
+                save();
+                renderPanel();
+                return;
+            }
             if (key === 'drawerPosition' && ['left','center','button','right'].includes(value)) {
                 S.settings.drawerPosition = value;
                 shortcut.mount();
@@ -50,6 +56,8 @@ export function createRegistry({S, save, renderPanel, removeItem, adopt, adoptMa
         option(key) { return S.settings[key]; },
         syncBalls(list) { layout?.syncBalls(list); },
         refresh() { layout?.refresh(); },
-        apply() { layout?.apply(); }
+        apply() { layout?.apply(); },
+        maintain() { layout?.maintain(); },
+        chatChanged() { layout?.chatChanged(); }
     };
 }

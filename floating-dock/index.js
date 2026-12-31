@@ -1,11 +1,12 @@
+import { buffered, foregroundClock, holdDrag } from '../core/controls.js?v=0.2.0-beta.12';
 import { createShortcut, protectedNode } from './shortcut.js';
-import { createRegistry } from './registry.js?v=0.2.0-beta.11';
-import { createStorage } from './storage.js?v=0.2.0-beta.11';
+import { createRegistry } from './registry.js?v=0.2.0-beta.12';
+import { createStorage } from './storage.js?v=0.2.0-beta.12';
 import { createMotion } from './motion.js';
 import { createInteraction } from './interaction.js';
 import { createDialogue } from './dialogue.js';
 import { createVoice } from './voice.js';
-import { installStyles } from './styles.js?v=0.2.0-beta.11';
+import { installStyles } from './styles.js?v=0.2.0-beta.12';
 // 收纳盒 · 工具箱模块
 if (!window.FloatingDock) {
     installStyles();
@@ -26,10 +27,10 @@ if (!window.FloatingDock) {
     if (window.__fdLoaded) return;
     window.__fdLoaded = true;
 
-    const VERSION = '2.0.0-beta.11';
+    const VERSION = '2.0.0-beta.12';
     const hasDragon = window.__weuorFeatures?.dragon !== false;
     const hasDock = window.__weuorFeatures?.dock !== false;
-    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.11').then(
+    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.12').then(
         module => ({module}), error => ({error})) : null;
     const ADOPT_CLASS = 'fd-adopted';
 
@@ -41,7 +42,6 @@ if (!window.FloatingDock) {
         els: {},
         drag: null,
         picking: false,
-        timers: [],
         observer: null,
         scanTimer: 0,
         lastDeepScan: 0,
@@ -469,6 +469,17 @@ if (!window.FloatingDock) {
         return null;
     }
 
+    // Match only explicit stable metadata. Display names may be edited or duplicated.
+    function identity(node) {
+        const key = node.getAttribute('data-extension-id') || node.getAttribute('data-plugin-id');
+        const title = node.getAttribute('aria-label') || node.getAttribute('title');
+        if (!key && !title) return '';
+        const classes = String(node.className || '').split(/\s+/)
+            .filter(c => c && c !== ADOPT_CLASS && c !== 'bl-ball-hidden').sort();
+        if (!key && !classes.length) return '';
+        return JSON.stringify([node.tagName, key, title, classes]);
+    }
+
     function adopt(node, opts, batch = false) {
         opts = opts || {};
         if (!hasDock || !S.settings?.enabled || opts.source || (opts.kind && opts.kind !== 'ball')) return null;
@@ -485,6 +496,7 @@ if (!window.FloatingDock) {
         }
         const it = {
             id: uid(),
+            identity: identity(node),
             label: opts.label || (preset && preset.label) || describe(node, origin),
             icon: opts.icon || (preset && preset.icon) || '✦',
             kind: 'ball',
@@ -614,7 +626,7 @@ if (!window.FloatingDock) {
     }
 
     function scanDeep(force) {
-        if (!hasDock) return;
+        if (!hasDock || document.hidden) return;
         if (!S.ready || !S.settings) return;
         if (!force && !shouldScan()) return;
         const now = Date.now();
@@ -634,6 +646,8 @@ if (!window.FloatingDock) {
         }
 
         const adoptedSelectors = new Set(S.items.map((i) => i.selector));
+        const resolved = S.items.map(it => safeQuery(it.selector));
+        const unresolved = S.items.filter((it,i) => !resolved[i] && it.identity && !it.builtin && !it.open);
         const ignored = new Set(S.settings.ignored);
         // Keep unaffected candidates, including targets inside shadow roots.
         const list = roots ? S.discovered.filter(d =>
@@ -647,7 +661,7 @@ if (!window.FloatingDock) {
             if (targets.has(node)) continue;
             const sel = selectorFor(node);
             if (!sel || adoptedSelectors.has(sel) || ignored.has(sel)) continue;
-            if (S.items.some((i) => { const t = safeQuery(i.selector); return t && (t === node || t.contains(node)); })) continue;
+            if (resolved.some(t => t && (t === node || t.contains(node)))) continue;
             if (list.some((d) => d.el.contains(node) || node.contains(d.el))) continue;
             const preset = presetFor(host) || presetFor(node);
             targets.add(node);
@@ -660,6 +674,31 @@ if (!window.FloatingDock) {
                 icon: (preset && preset.icon) || '✦',
             });
 
+        }
+        // Partial scans cannot establish uniqueness across the whole document.
+        if (!roots && S.settings.enabled && unresolved.length) {
+            let repaired = false;
+            const byIdentity = new Map();
+            for (const d of list) {
+                const key = identity(d.el);
+                if (key) byIdentity.set(key, byIdentity.has(key) ? null : d);
+            }
+            unresolved.forEach(it => {
+                if (safeQuery(it.hostSelector)) return;
+                if (S.items.filter(v => v.identity === it.identity).length !== 1) return;
+                const d = byIdentity.get(it.identity);
+                if (!d) return;
+                if (protectedNode(d.el) || safeQuery(d.selector) !== d.el) return;
+                it.selector = d.selector;
+                it.hostSelector = '';
+                applyHide(it);
+                list.splice(list.indexOf(d),1);
+                repaired = true;
+            });
+            if (repaired) { save(); renderPanel(); }
+        }
+        if (roots && unresolved.length && list.some(d => unresolved.some(it => it.identity === identity(d.el)))) {
+            scheduleScan(true);
         }
         const changed = list.length !== S.discovered.length || list.some((d, i) => {
             const old = S.discovered[i];
@@ -683,7 +722,7 @@ if (!window.FloatingDock) {
     const dirtyBranches = new Set();
     let needsFullScan = false;
     function scheduleScan(full = true) {
-        if (!hasDock) return;
+        if (!hasDock || document.hidden) return;
         if (full) needsFullScan = true;
         if (S.scanTimer) return;
         const delay = Math.max(400, 710 - (Date.now() - S.lastDeepScan));
@@ -762,7 +801,7 @@ if (!window.FloatingDock) {
         const peek = el('span', { class: 'fd-peek', 'aria-hidden': 'true' });
         const dragon = el('img', { class: 'fd-dragon', alt: '', draggable: 'false' });
         dragon.onerror = () => { peek.textContent = '🐲'; };
-        if (hasDragon) dragon.src = window.__weuorDockArt || dockArt;
+
         const face = el('span', { class: 'fd-face' });
         // Closed eyelids in dragon.webp coordinates; mirror with the portrait.
         face.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="fd-lids" viewBox="0 0 360 1080" aria-hidden="true">
@@ -858,7 +897,15 @@ if (!window.FloatingDock) {
             lift.src=S.els.liftArts[S.settings.side] || S.els.liftArts.right;
         };
         atlas.onerror = () => root.classList.remove('lift-ready');
-        if (hasDragon) atlas.src = window.__weuorDockLiftArt || dockLiftArt;
+        S.els.loadArt = () => {
+            if (!hasDragon || S.settings.hidden || document.hidden) return;
+            if (!dragon.src) dragon.src = window.__weuorDockArt || dockArt;
+            // The left edge needs the tail immediately. On the right, wait for interaction.
+            if (S.settings.side === 'left') S.els.loadLift();
+        };
+        S.els.loadLift = () => {
+            if (hasDragon && !atlas.src) atlas.src = window.__weuorDockLiftArt || dockLiftArt;
+        };
         const tailLayer = el('span', {class:'fd-edge-tail','aria-hidden':'true'});
         tailLayer.append(edgeTail);
         face.prepend(tailLayer);
@@ -875,7 +922,10 @@ if (!window.FloatingDock) {
 
         S.els.badge = ball.querySelector('.fd-ball-badge');
 
-        if (hasDragon) bindDrag();
+        if (hasDragon) {
+            bindDrag();
+            ball.addEventListener('pointerenter', S.els.loadLift, {once:true});
+        }
         applyRootPos();
         applyOpacity();
         applyTucked();
@@ -887,6 +937,7 @@ if (!window.FloatingDock) {
     function applyHidden() {
         if (S.settings.hidden) { clearGeneration(); stopKick(); }
         if (!S.els.ball) return;
+        S.els.loadArt?.();
         S.els.ball.style.display = S.settings.hidden ? 'none' : '';
         S.els.root.dataset.artHidden = String(!!S.settings.hidden);
         resetMood();
@@ -905,6 +956,7 @@ if (!window.FloatingDock) {
         const size = S.settings.size;
         S.els.root.style.setProperty('--fd-size', size + 'px');
         S.els.root.dataset.side = S.settings.side;
+        if (S.settings.side === 'left') S.els.loadArt?.();
         S.els.root.dataset.motion = S.settings.motion ? 'on' : 'off';
         const { x, y, right, bottom } = viewportBounds();
         const top = S.settings.top ?? Math.round(window.innerHeight * 0.62);
@@ -968,20 +1020,24 @@ if (!window.FloatingDock) {
 
     /* ---------- 面板开合 ---------- */
 
+    let drawerScroll = 0;
     function openPanel() {
         if (!hasDock || !S.settings.enabled) return;
         if (!S.els.panel) return;
 
         const p = S.els.panel;
-        renderPanel();
+        const wasOpen = p.classList.contains('is-open');
+        if (!wasOpen) renderPanel();
         p.classList.add('is-open');
         p.setAttribute('aria-hidden', 'false');
         S.els.shortcut?.setAttribute('aria-expanded', 'true');
         positionPanel();
+        if (!wasOpen) S.els.viewList.scrollTop = drawerScroll;
     }
 
     function closePanel() {
         if (!S.els.panel) return;
+        if (S.els.panel.classList.contains('is-open')) drawerScroll = S.els.viewList.scrollTop || 0;
         S.els.panel.classList.remove('is-open');
         S.els.panel.setAttribute('aria-hidden', 'true');
         S.els.shortcut?.setAttribute('aria-expanded', 'false');
@@ -1000,7 +1056,11 @@ if (!window.FloatingDock) {
     function positionPanel() {
         const p = S.els.panel;
         const {x,y,right,bottom} = viewportBounds();
-        const width = Math.min(62, right-x-16);
+        const pref = S.settings.columns;
+        const two = right-x >= 128 && (pref === '2' ||
+            (pref === 'auto' && S.items.length >= 2 && (S.items.length >= 6 || bottom-y < 480)));
+        const width = Math.min(two ? 112 : 62, right-x-16);
+        p.dataset.columns = two ? '2' : '1';
         const mode = S.settings.drawerPosition;
         let limit = bottom;
         for (const node of watchedParts) {
@@ -1040,7 +1100,7 @@ if (!window.FloatingDock) {
     }
 
     function renderPanel() {
-        if (S.els.viewList) renderDock();
+        if (hasDock && S.els.viewList) renderDock();
         updateBadge();
     }
 
@@ -1052,36 +1112,61 @@ if (!window.FloatingDock) {
         return s ? s.slice(0, 1) : '✦';
     }
 
+    const dockNodes = new Map();
     function renderDock() {
         const box = S.els.viewList;
-        box.textContent = '';
-
-        if (!S.items.length) {
-            box.append(el('div', { class: 'fd-dock-empty', title: '还没有收纳任何悬浮球' }, '空'));
+        const next = [];
+        function use(key, create) {
+            if (!dockNodes.has(key)) dockNodes.set(key, create());
+            const node = dockNodes.get(key);
+            next.push(node);
+            return node;
         }
-
+        if (!S.items.length) use('empty', () => el('div', {class:'fd-dock-empty', title:'还没有收纳任何悬浮球'}, '空'));
+        let previous = '';
+        const grouped = S.items.some(it => it.group);
         for (const it of S.items) {
-            const btn = el('button', {
-                class: 'fd-dock-item',
-                type: 'button',
-                title: it.label,
-                'aria-label': it.label,
-                dataset: { id: it.id },
+            const group = it.group || '未分组';
+            if (grouped && group !== previous) {
+                const heading = use('group:'+it.id, () => el('div', {class:'fd-group'}));
+                if (heading.textContent !== group) heading.textContent = heading.title = group;
+            }
+            previous = group;
+            const btn = use(it, () => {
+                const button = el('button', {class:'fd-dock-item', type:'button', dataset:{id:it.id}});
+                button.append(el('span', {class:'fd-dock-ico'}));
+                holdDrag(button, '#fd-view-list [data-id]', target => {
+                    const index = S.items.findIndex(v => v.id === target.dataset.id);
+                    if (index >= 0 && S.items[index] !== it) registry.move(it,index-S.items.indexOf(it));
+                });
+                button.addEventListener('click', e => { e.stopPropagation(); activateItem(it); });
+                return button;
             });
-            btn.append(el('span', { class: 'fd-dock-ico' }, iconOf(it)));
-            btn.addEventListener('click', (e) => { e.stopPropagation(); activateItem(it); });
-            box.append(btn);
+            if (btn.title !== it.label) {
+                btn.title = it.label;
+                btn.setAttribute('aria-label',it.label);
+            }
+            const icon = iconOf(it);
+            if (btn.children[0].textContent !== icon) btn.children[0].textContent = icon;
         }
-
-        box.append(el('div', { class: 'fd-dock-sep' }));
-
-        const add = el('button', { class: 'fd-dock-item fd-dock-add', type: 'button', title: '点选收纳悬浮球', 'aria-label': '点选收纳悬浮球' }, '＋');
-        add.addEventListener('click', (e) => { e.stopPropagation(); setPicking(!S.picking); });
-        box.append(add);
-
-        const gear = el('button', { class: 'fd-dock-item fd-dock-gear', type: 'button', title: '设置', 'aria-label': '设置' }, '⚙');
-        gear.addEventListener('click', (e) => { e.stopPropagation(); closePanel(); window.ButtonLayout?.open('drawer'); });
-        box.append(gear);
+        use('sep', () => el('div',{class:'fd-dock-sep'}));
+        function tool(key,label,text,action) {
+            use(key, () => {
+                const btn = el('button',{class:'fd-dock-item fd-dock-'+key,type:'button',title:label,'aria-label':label},text);
+                btn.addEventListener('click', e => { e.stopPropagation(); action(); });
+                return btn;
+            });
+        }
+        tool('add','点选收纳悬浮球','＋', () => setPicking(!S.picking));
+        tool('gear','设置','⚙', () => { closePanel(); window.ButtonLayout?.open('drawer'); });
+        const keep = new Set(next);
+        for (const [key,node] of dockNodes) {
+            if (!keep.has(node)) { node.remove(); dockNodes.delete(key); }
+        }
+        next.forEach((node,i) => {
+            if (box.children[i] !== node) box.insertBefore(node,box.children[i] || null);
+        });
+        if (S.els.panel.classList.contains('is-open')) positionPanel();
     }
 
     /* ---------- 设置页 ---------- */
@@ -1128,6 +1213,7 @@ if (!window.FloatingDock) {
             if (!tail && !ball.contains(e.target)) return;
             if (e.pointerType === 'mouse' && e.button !== 0) return;
             if (pid !== null) return;
+            S.els.loadLift();
             pid = e.pointerId;
             S.els.root.dataset.liftSide = S.settings.side;
             const liftArt = S.els.liftArts?.[S.settings.side];
@@ -1310,7 +1396,8 @@ if (!window.FloatingDock) {
 
     // 生成联动仅保留布尔状态，不保存对话内容。
     const { lines, lastLine, parseLines, chooseLine, greetingKey, defaultPersona } = createDialogue({ S });
-    const {loadSettings, save} = createStorage({ S, ctx, clamp, uid, bindApiItem, lines });
+    const {loadSettings, save:writeSettings} = createStorage({ S, ctx, clamp, uid, bindApiItem, lines });
+    const save = buffered(writeSettings);
     let nextTalk = 0, previousTouch = '', busyLineTimer;
 
 
@@ -1556,7 +1643,7 @@ if (!window.FloatingDock) {
         if (!hasDock) return;
         try {
             if (ev.CHAT_CHANGED) c.eventSource.on(ev.CHAT_CHANGED, () => {
-                registry.apply();
+                registry.chatChanged();
                 scheduleScan();
             });
             if (ev.APP_READY) c.eventSource.on(ev.APP_READY, () => { scanDeep(true); shortcut.mount(); });
@@ -1578,6 +1665,17 @@ if (!window.FloatingDock) {
     function boot() {
         return waitForContext(20000).then(() => {
             loadSettings();
+            if (hasDock) {
+                let migrated = false;
+                for (const it of S.items) {
+                    if (it.identity || it.builtin) continue;
+                    const node = safeQuery(it.selector);
+                    if (!node || protectedNode(node)) continue;
+                    it.identity = identity(node);
+                    if (it.identity) migrated = true;
+                }
+                if (migrated) save(true);
+            }
             if (hasDock && localStorage.getItem('weuor-tavern-toolbox:drawer-paused') === 'yes')
                 S.settings.enabled = false;
             buildUI();
@@ -1600,15 +1698,32 @@ if (!window.FloatingDock) {
                 startObserver();
                 scanDeep(true);
                 if (S.settings.enabled) applyAll();
-                S.timers.push(setInterval(() => { if (!document.hidden) tick(); }, 6000));
-                S.timers.push(setInterval(() => { if (!document.hidden && shouldScan()) scanDeep(false); }, 45000));
+                foregroundClock(seconds => {
+                    if (seconds % 6 === 0 && S.items.length) tick();
+                    if (seconds % 15 === 0) registry.maintain();
+                    if (seconds % 45 === 0) scanDeep(false);
+                }, () => {
+                    panelObserver?.observe(S.els.panel);
+                    registry.maintain();
+                    scheduleScan();
+                }, () => {
+                    clearTimeout(S.scanTimer);
+                    S.scanTimer = null;
+                    dirtyBranches.clear();
+                    needsFullScan = false;
+                    panelObserver?.disconnect();
+                    watchedParts.clear();
+                });
             }
             hookEvents();
             if (hasDragon) installScenes();
             document.addEventListener('visibilitychange', () => {
                 S.els.root.dataset.paused = String(document.hidden);
                 resetMood();
-                if (!document.hidden) scheduleScan();
+                if (!document.hidden) {
+                    S.els.loadArt?.();
+                    applyRootPos();
+                }
             });
 
             const ac = typeof AbortController === 'function' ? new AbortController() : null;
@@ -1658,11 +1773,29 @@ if (!window.FloatingDock) {
             }
 
 
-            S.timers.push(setTimeout(() => scanDeep(true), 2500));
-            S.timers.push(setTimeout(() => scanDeep(true), 6000));
-            // 手机浏览器视口经常晚一拍才稳定，补两次定位
-            S.timers.push(setTimeout(applyRootPos, 300));
-            S.timers.push(setTimeout(applyRootPos, 1200));
+            // visualViewport events handle later changes. Cancel startup work on suspension.
+            if (!document.hidden) {
+                const pending = new Set();
+                function cancelStartup() {
+                    for (const handle of pending) clearTimeout(handle);
+                    pending.clear();
+                    document.removeEventListener('visibilitychange',cancelStartup);
+                    window.removeEventListener('pagehide',cancelStartup);
+                }
+                function once(fn, delay) {
+                    const handle = setTimeout(() => {
+                        pending.delete(handle);
+                        if (!pending.size) cancelStartup();
+                        if (!document.hidden) fn();
+                    }, delay);
+                    pending.add(handle);
+                }
+                document.addEventListener('visibilitychange',cancelStartup);
+                window.addEventListener('pagehide',cancelStartup);
+                if (hasDock) once(() => scanDeep(false),3000);
+                once(onViewport,300);
+                once(onViewport,1200);
+            }
             console.log('[收纳盒] 已就绪 v' + VERSION);
         });
     }
@@ -1681,8 +1814,8 @@ if (!window.FloatingDock) {
         it.open = typeof def.open === 'function' ? def.open : null;
         it.close = typeof def.close === 'function' ? def.close : null;
         it.isOpen = typeof def.isOpen === 'function' ? def.isOpen : null;
-        if (def.label) it.label = def.label;
-        if (def.icon) it.icon = def.icon;
+        if (!it.custom && def.label) it.label = def.label;
+        if (!it.custom && def.icon) it.icon = def.icon;
         if (def.kind) it.kind = def.kind;
     }
 
@@ -1696,7 +1829,7 @@ if (!window.FloatingDock) {
         async showDragonSettings(host) {
             await API.ready;
             if (!hasDragon || host.hidden) return;
-            const {mountDragonSettings} = await import('./dragon-settings.js');
+            const {mountDragonSettings} = await import('./dragon-settings.js?v=0.2.0-beta.12');
             if (!host.hidden) mountDragonSettings(host, {
                 S, el, clamp, applyHidden, save, applyOpacity, applyRootPos, positionPanel,
                 tuck, untuck, checkRow, resetMood, notices, showNotice, sliderRow,
@@ -1728,6 +1861,7 @@ if (!window.FloatingDock) {
             S.apiDefs.set(def.id, def);
             if (S.items.some((i) => i.id === def.id)) {
                 bindApiItem(S.items.find((i) => i.id === def.id), def);
+                renderPanel();
                 return true;
             }
             const it = {
