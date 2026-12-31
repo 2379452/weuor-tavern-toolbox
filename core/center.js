@@ -1,19 +1,19 @@
 export function mountCenter(panel, config, rows) {
     const host = panel.querySelector('.weuor-center');
     host.innerHTML = `
-        <strong></strong>
         <div class="wt-changes" hidden><span></span><button type="button" data-undo>撤销更改</button></div>
         <div role="status"></div>`;
     const find = selector => host.querySelector(selector);
     const status = find('[role=status]');
     function report(name, stage, error) {
         console.error('[酒馆工具箱]', name, stage, error);
+        host.hidden = false;
         status.textContent = name+' · '+stage+'失败，请重试。';
     }
     function update() {
         const list = [...rows.values()];
         const pending = list.filter(r => r.input.checked !== r.enabled).length;
-        find('strong').textContent = list.filter(r => r.input.checked).length+' / '+list.length+' 项已选';
+        host.hidden = !pending && !status.textContent;
         find('.wt-changes').hidden = !pending;
         find('.wt-changes span').textContent = pending+' 项待刷新，请先保存工作';
     }
@@ -26,7 +26,8 @@ export function mountCenter(panel, config, rows) {
                 row.input.checked = row.enabled;
                 row.update();
             }
-            status.textContent = '已恢复本页启动时的开关';
+            status.textContent = '';
+            update();
         } catch (error) {
             report('模块开关', '撤销', error);
         }

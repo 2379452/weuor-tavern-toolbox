@@ -1,6 +1,6 @@
 import { modules, scheduleOpening, createButtonObserver } from './core/runtime.js?v=0.2.0-beta.12';
 import { profiles } from './core/profiles.js?v=0.2.0-beta.13';
-import { mountCenter } from './core/center.js?v=0.2.0-beta.13';
+import { mountCenter } from './core/center.js?v=0.2.0-beta.14';
 
 function start() {
     if (window.__weuorToolboxStarted) return;
@@ -11,11 +11,11 @@ function start() {
     panel.className = 'inline-drawer';
     panel.innerHTML = `
         <div class="inline-drawer-toggle inline-drawer-header">
-            <b>酒馆工具箱 · 0.2.0 Beta 13</b>
+            <b>酒馆工具箱 · 0.2.0 Beta 14</b>
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">
-            <div class="weuor-center"></div><div class="weuor-controls"></div>
+            <div class="weuor-center" hidden></div><div class="weuor-controls"></div>
             <small>开关刷新后生效，请勿同时启用对应独立插件或脚本。</small>
             <div id="weuor-helper" hidden></div>
         </div>`;
