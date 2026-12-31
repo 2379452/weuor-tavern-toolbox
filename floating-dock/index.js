@@ -1,11 +1,11 @@
 import { createShortcut, protectedNode } from './shortcut.js';
-import { createRegistry } from './registry.js?v=0.2.0-beta.3';
-import { createStorage } from './storage.js?v=0.2.0-beta.3';
+import { createRegistry } from './registry.js?v=0.2.0-beta.4';
+import { createStorage } from './storage.js?v=0.2.0-beta.4';
 import { createMotion } from './motion.js';
 import { createInteraction } from './interaction.js';
 import { createDialogue } from './dialogue.js';
 import { createVoice } from './voice.js';
-import { installStyles } from './styles.js';
+import { installStyles } from './styles.js?v=0.2.0-beta.4';
 // 收纳盒 · 工具箱模块
 if (!window.FloatingDock) {
     installStyles();
@@ -26,10 +26,10 @@ if (!window.FloatingDock) {
     if (window.__fdLoaded) return;
     window.__fdLoaded = true;
 
-    const VERSION = '2.0.0-beta.3';
+    const VERSION = '2.0.0-beta.4';
     const hasDragon = window.__weuorFeatures?.dragon !== false;
     const hasDock = window.__weuorFeatures?.dock !== false;
-    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.3').then(
+    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.4').then(
         module => ({module}), error => ({error})) : null;
     const ADOPT_CLASS = 'fd-adopted';
 
@@ -1000,23 +1000,47 @@ if (!window.FloatingDock) {
         if (S.els.panel.classList.contains('is-open')) closePanel(); else openPanel();
     }
 
+    // Measure the actual composer, including multiline QR rows and mobile keyboards.
+    const composerParts = ['qr--bar','send_textarea','send_form'];
+    const watchedParts = new Set();
+    let panelObserver;
     function positionPanel() {
         const p = S.els.panel;
         const {x,y,right,bottom} = viewportBounds();
-        const b = S.els.shortcut?.getBoundingClientRect();
-        const anchor = b?.width && b.bottom > y && b.top < bottom;
         const width = Math.min(62, right-x-16);
-        const center = anchor ? b.left+b.width/2 : (x+right)/2;
-        const above = anchor ? b.top-y-16 : bottom-y-16;
-        const below = anchor ? bottom-b.bottom-16 : 0;
-        const up = above >= below;
+        const mode = S.settings.drawerPosition;
+        let limit = bottom;
+        for (const node of watchedParts) {
+            if (!node.isConnected) {
+                panelObserver?.unobserve(node);
+                watchedParts.delete(node);
+            }
+        }
+        for (const id of composerParts) {
+            const node = document.getElementById(id);
+            if (!node) continue;
+            if (panelObserver && !watchedParts.has(node)) {
+                panelObserver.observe(node);
+                watchedParts.add(node);
+            }
+            const r = node.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0 && r.right > x && r.left < right &&
+                r.top > y && r.top < limit && r.bottom > y) limit = r.top;
+        }
+        const b = mode === 'button' ? S.els.shortcut?.getBoundingClientRect() : null;
+        const anchored = b?.width && b.height && b.bottom > y && b.top < bottom;
+        const up = mode !== 'right';
+        const left = mode === 'left' ? x+12 : mode === 'right' ? right-12-width :
+            anchored ? b.left+(b.width-width)/2 : (x+right-width)/2;
+        const edge = up ? Math.min(limit,anchored ? b.top : bottom)-8 : y+12;
+        const space = up ? edge-y-8 : limit-edge-8;
         p.style.width = width+'px';
-        p.style.left = clamp(center-width/2,x+8,right-width-8)+'px';
-        p.style.maxHeight = Math.min(560,Math.max(above,below))+'px';
-        p.style.top = (up ? (anchor ? b.top : bottom)-8-p.offsetHeight : b.bottom+8)+'px';
+        p.style.left = clamp(left,x+8,right-width-8)+'px';
+        p.style.maxHeight = Math.max(0,Math.min(560,space))+'px';
+        p.style.top = Math.max(y+8,up ? edge-p.offsetHeight : edge)+'px';
         p.style.transformOrigin = up ? 'bottom center' : 'top center';
+        p.style.setProperty('--fd-slide',up ? '8px' : '-8px');
     }
-
 
     function renderPanel() {
         if (S.els.viewList) renderDock();
@@ -1563,7 +1587,19 @@ if (!window.FloatingDock) {
             S.ready = true;
             if (hasDock) {
                 shortcut.install();
-                if (window.ResizeObserver) new ResizeObserver(() => { if (S.els.panel.classList.contains('is-open')) positionPanel(); }).observe(S.els.panel);
+                if (window.ResizeObserver) {
+                    panelObserver = new ResizeObserver(() => {
+                        if (S.els.panel.classList.contains('is-open')) positionPanel();
+                    });
+                    panelObserver.observe(S.els.panel);
+                }
+                window.__weuorWatchButtons?.(records => {
+                    if (!S.els.panel.classList.contains('is-open')) return;
+                    if (records.some(r => r.target.closest('#send_form,#qr--bar') ||
+                        [...r.addedNodes,...r.removedNodes].some(n => n.nodeType === 1 &&
+                        (composerParts.includes(n.id) || n.querySelector('#qr--bar,#send_form,#send_textarea')))))
+                        positionPanel();
+                });
                 startObserver();
                 scanDeep(true);
                 if (S.settings.enabled) applyAll();

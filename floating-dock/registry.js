@@ -46,6 +46,12 @@ export function createRegistry({S, uid, save, renderPanel, removeItem, adopt, ad
                 hostSelector:candidate.hostSelector || ''});
         },
         setOption(key,value) {
+            if (key === 'drawerPosition' && ['left','center','button','right'].includes(value)) {
+                S.settings.drawerPosition = value;
+                shortcut.mount();
+                save();
+                return;
+            }
             if (!['autoDiscover','autoCollapse'].includes(key)) return;
             S.settings[key] = !!value;
             if (key === 'autoDiscover' && value) scanDeep(true);

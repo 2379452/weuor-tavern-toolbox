@@ -32,6 +32,7 @@ export function createStorage({ S, ctx, clamp, uid, bindApiItem, lines }) {
         const raw = store() || {};
         const s = Object.assign({}, DEFAULTS, raw);
         s.enabled = raw.enabled !== false;
+        s.drawerPosition = ['right','button','center'].includes(raw.drawerPosition) ? raw.drawerPosition : 'left';
         s.shortcut = raw.shortcut === 'menu' ? 'menu' : 'qr';
         s.items = Array.isArray(raw.items) ? raw.items.filter((i) => i &&
             !['#fd-qr','#fd-wand-item'].includes(i.selector) &&
@@ -90,6 +91,7 @@ export function createStorage({ S, ctx, clamp, uid, bindApiItem, lines }) {
         const st = store();
         if (st) {
             st.enabled = S.settings.enabled;
+            st.drawerPosition = S.settings.drawerPosition;
             st.shortcut = S.settings.shortcut;
             st.hidden = S.settings.hidden;
             st.side = S.settings.side;

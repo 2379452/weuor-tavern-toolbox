@@ -123,6 +123,41 @@ if (flags[0]==='1') {
  for(const tab of ['qr','menu','balls','drawer'])api.open(tab)
  const manager=document.body.children.find(e=>e.id==='bl-panel')
  const toolbar=manager.querySelector('.bl-toolbar')
+ const tabs=manager.children.find(n=>n.className==='bl-tabs')
+ assert.deepEqual(tabs.children.map(n=>n.textContent),['快捷回复','魔杖菜单','我的抽屉'])
+ const content=manager.children.find(n=>n.className==='bl-list')
+ const texts=n=>[n.textContent,...n.children.flatMap(texts)]
+ assert(texts(content).includes('悬浮球'))
+ assert(!texts(content).some(t=>t?.endsWith(' · 悬浮球')))
+ assert(texts(content).includes('点选收纳'))
+ const drawer=fd._state.els.panel
+ const originalById=document.getElementById
+ let qrTop=610
+ document.getElementById=id=>['qr--bar','send_form','send_textarea'].includes(id)?{
+  getBoundingClientRect:()=>({width:360,height:52,left:0,right:360,top:id==='qr--bar'?qrTop:670,bottom:730})
+ }:originalById(id)
+ drawer.offsetHeight=240
+ fd.openPanel()
+ assert.equal(drawer.style.left,'12px')
+ assert.equal(drawer.style.transformOrigin,'bottom center')
+ assert.equal(parseFloat(drawer.style.top)+240,602)
+ qrTop=480
+ fd.openPanel()
+ assert.equal(parseFloat(drawer.style.top)+240,472)
+ window.visualViewport={width:360,height:380,offsetLeft:0,offsetTop:0}
+ fd.openPanel()
+ assert.equal(parseFloat(drawer.style.top)+240,372)
+ assert.equal(drawer.style.maxHeight,'364px')
+ delete window.visualViewport
+ document.getElementById=originalById
+ const position=toolbar.children[1].children[0]
+ position.value='right'
+ position.listeners.change()
+ fd.openPanel()
+ assert.equal(drawer.style.transformOrigin,'top center')
+ assert.equal(drawer.style.left,'286px')
+ assert.equal(c.extensionSettings['floating-dock'].drawerPosition,'right')
+ fd.closePanel()
  const activate=act=>manager.listeners.click({target:{matches:()=>false,closest:s=>s==='[data-bl-act]'?{dataset:{blAct:act}}:null}})
  api.open('qr')
  const extra=el('new','新按钮')

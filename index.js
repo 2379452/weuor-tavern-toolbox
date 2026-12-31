@@ -1,6 +1,6 @@
-import { modules, scheduleOpening, createButtonObserver } from './core/runtime.js?v=0.2.0-beta.3';
-import { profiles } from './core/profiles.js?v=0.2.0-beta.3';
-import { mountCenter } from './core/center.js?v=0.2.0-beta.3';
+import { modules, scheduleOpening, createButtonObserver } from './core/runtime.js?v=0.2.0-beta.4';
+import { profiles } from './core/profiles.js?v=0.2.0-beta.4';
+import { mountCenter } from './core/center.js?v=0.2.0-beta.4';
 
 function start() {
     if (window.__weuorToolboxStarted) return;
@@ -11,7 +11,7 @@ function start() {
     panel.className = 'inline-drawer';
     panel.innerHTML = `
         <div class="inline-drawer-toggle inline-drawer-header">
-            <b>酒馆工具箱 · 0.2.0 Beta 3</b>
+            <b>酒馆工具箱 · 0.2.0 Beta 4</b>
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">
@@ -117,7 +117,7 @@ function start() {
             if (id === 'floating-dock' || id === 'tavern-optimize-helper') {
                 const css = document.createElement('link');
                 css.rel = 'stylesheet';
-                css.href = new URL('./' + (dock ? 'button-layout' : id) + '/style.css?v=0.2.0-beta.3', import.meta.url).href;
+                css.href = new URL('./' + (dock ? 'button-layout' : id) + '/style.css?v=0.2.0-beta.4', import.meta.url).href;
                 document.head.append(css);
             }
             if (dock && window.__weuorFeatures.dragon) {
@@ -126,7 +126,7 @@ function start() {
             }
             const startTime = performance.now();
             const path = dock ? './floating-dock/index.js' : id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
-            import(dock ? path + '?v=0.2.0-beta.3' : path).then(async module => {
+            import(dock ? path + '?v=0.2.0-beta.4' : path).then(async module => {
                 if (dock) await window.FloatingDock.ready;
                 if (id === 'floating-dock') await window.FloatingDock.layoutReady;
                 window.__weuorStats.record(name + '入口加载', startTime);

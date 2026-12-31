@@ -75,12 +75,13 @@
  * 和毛球点心铺（Acsus-Paws-Puffs）的快捷回复隐藏方式保持一致：
  * 平时 height: 0.1px，悬停 #send_form 时展开到固定高度或自动高度。
  * 只给 body 加 class，不删除按钮、不改按钮结构，排版规则照常重放。 */
-body.bl-qr-hover-show #qr--bar {
+@media (hover: hover) and (pointer: fine) {
+body.bl-qr-hover-show #qr--bar:not(:has(#fd-qr)) {
     height: 0.1px;
     transition: all 0.5s ease;
 }
 
-body.bl-qr-hover-show #send_form:hover #qr--bar:not(:empty) {
+body.bl-qr-hover-show #send_form:hover #qr--bar:not(:empty):not(:has(#fd-qr)) {
     height: var(--bl-qr-height, 30px);
 }
 
@@ -88,9 +89,11 @@ body.bl-qr-hover-show #qr--bar:empty {
     display: none !important;
 }
 
-body.bl-qr-hover-show.bl-qr-height-auto #send_form:hover #qr--bar:not(:empty) {
+body.bl-qr-hover-show.bl-qr-height-auto #send_form:hover #qr--bar:not(:empty):not(:has(#fd-qr)) {
     height: auto;
     max-height: none;
+}
+
 }
 
 /* 魔杖菜单只做收纳（display:none），不改结构、不动样式 */
@@ -558,7 +561,7 @@ body.bl-qr-hover-show.bl-qr-height-auto #send_form:hover #qr--bar:not(:empty) {
     border-radius: 7px;
 }
 #bl-panel .bl-placement option { color: #eee; background: #252331; }
-#bl-panel .bl-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+#bl-panel .bl-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
 #bl-panel .bl-tab { padding-inline:0; font-size:clamp(11px,3.4vw,14px); }
 #bl-panel .bl-item { flex-wrap:wrap; gap:5px; }
 #bl-panel .bl-ops { margin-left:auto; align-items:center; }
@@ -570,11 +573,3 @@ body.bl-qr-hover-show.bl-qr-height-auto #send_form:hover #qr--bar:not(:empty) {
 #fd-wand-item { width:100%; color:inherit; background:transparent; border:0; font:inherit; text-align:left; }
 #fd-wand-item:hover { background:rgba(150,140,180,.18); }
 
-/* Hover collapse keeps the dock reachable, including on touch screens. */
-body.bl-qr-hover-show #send_form:not(:hover) #qr--bar:has(#fd-qr) {
-    height: auto !important;
-    max-height: none !important;
-}
-body.bl-qr-hover-show #send_form:not(:hover) #qr--bar:has(#fd-qr) :is(.qr--button:not(#fd-qr), .bl-break, .qr--buttons:not(:has(#fd-qr))) {
-    display: none !important;
-}
