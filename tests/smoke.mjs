@@ -31,9 +31,10 @@ class E {
  prepend(el){this.children.unshift(el)}
  getBoundingClientRect(){return {left:0,top:0,width:50,height:50,right:50,bottom:50}}
 }
+const docListeners=new Map();
 const map=new Map(),host=new E(),c={extensionSettings:{},characterId:0,characters:[{avatar:'A.png'}]}
 Object.assign(globalThis,{window:globalThis,HTMLElement:E,Element:E,Node:E,Image:E,innerWidth:360,innerHeight:740,
- document:{createElement:tag=>Object.assign(new E(),{tag}),createTextNode:x=>x,head:new E(),body:new E(),documentElement:new E(),getElementById:()=>null,querySelector:s=>s.startsWith('#extensions_settings2')?host:null,querySelectorAll:()=>[],addEventListener(){}},
+ document:{createElement:tag=>Object.assign(new E(),{tag}),createTextNode:x=>x,head:new E(),body:new E(),documentElement:new E(),getElementById:()=>null,querySelector:s=>s.startsWith('#extensions_settings2')?host:null,querySelectorAll:()=>[],addEventListener(type,fn){if(!docListeners.has(type))docListeners.set(type,[]);docListeners.get(type).push(fn)}},
  addEventListener(){},matchMedia:()=>({matches:false,addEventListener(){}}),requestAnimationFrame:()=>1,
  MutationObserver:class{observe(){} disconnect(){}},SillyTavern:{getContext:()=>c},
  localStorage:{getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}})
@@ -162,6 +163,26 @@ if (flags[0]==='1') {
   assert.equal(body.style['--bl-qr-height'],height+'px')
   assert(body.classList.contains('bl-qr-height-fixed'))
  }
+ api.setQrHoverShow(true)
+ // Real layout code, synthetic pointer/focus events: QR may be separate from the form.
+ const emit=(type,target,pointerType,relatedTarget)=>{for(const listener of docListeners.get(type)||[])listener({target,pointerType,relatedTarget})}
+ const target=(composer,drawer=false)=>({closest(s){return s==='#send_form, #qr--bar'&&composer||s==='#fd-qr, #fd-panel'&&drawer?this:null}})
+ const input=target(true),replyBtn=target(true),outside=target(false),dockBtn=target(true,true),drawerTarget=target(false,true)
+ const expanded=()=>body.classList.contains('bl-qr-expanded')
+ assert.equal(expanded(),false)
+ emit('pointerdown',dockBtn,'touch');emit('focusin',dockBtn);assert.equal(expanded(),false)
+ emit('pointerdown',input,'touch');emit('focusin',input);assert.equal(expanded(),true)
+ emit('pointerdown',replyBtn,'touch');emit('focusout',input,undefined,null);assert.equal(expanded(),true)
+ emit('pointerdown',drawerTarget,'touch');assert.equal(expanded(),true)
+ emit('pointerdown',outside,'touch');assert.equal(expanded(),false)
+ emit('pointerdown',input,'touch');assert.equal(expanded(),true)
+ emit('focusout',input,undefined,outside);assert.equal(expanded(),false)
+ emit('pointerover',dockBtn,'mouse');assert.equal(expanded(),false)
+ emit('pointerover',input,'mouse');assert.equal(expanded(),true)
+ emit('pointerout',input,'mouse',replyBtn);assert.equal(expanded(),true)
+ emit('pointerout',replyBtn,'mouse',outside);assert.equal(expanded(),false)
+ emit('focusin',input);assert.equal(expanded(),true)
+ emit('focusout',input,undefined,outside);assert.equal(expanded(),false)
  api.setQrHoverShow(true)
  api.setQrHoverShow(false)
  assert.equal(body.style['--bl-qr-height'],'60px')

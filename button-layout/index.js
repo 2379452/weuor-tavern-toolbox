@@ -4,7 +4,7 @@ export function installLayout(dock) {
   if (window.ButtonLayout?.integrated) return;
 
   const EXT_ID = 'button-layout';
-  const VERSION = '0.2.0-beta.7';
+  const VERSION = '0.2.0-beta.8';
   const LS_KEY = 'button-layout:config';
   const MENU_ENTRY_ID = 'bl-ext-menu-item';
   const layoutKey = 'weuor-tavern-toolbox:button-layout';
@@ -13,6 +13,7 @@ export function installLayout(dock) {
   const QR_HOVER_CLASS = 'bl-qr-hover-show';
   const QR_HEIGHT_FIXED_CLASS = 'bl-qr-height-fixed';
   const QR_HEIGHT_AUTO_CLASS = 'bl-qr-height-auto';
+  const QR_EXPANDED_CLASS = 'bl-qr-expanded';
 
   const log = (...args) => console.debug('[按钮排版台]', ...args);
   const warn = (...args) => console.warn('[按钮排版台]', ...args);
@@ -472,11 +473,71 @@ export function installLayout(dock) {
 
   /* ============================== 应用 ============================== */
 
+  // Do not depend on hover emulation on Android/iOS or a specific nesting
+  // of the composer. A touch outside the composer folds even if the IME or
+  // activeElement has not changed yet. The drawer shortcut stays clickable.
+  let qrTouchMode = window.matchMedia?.('(hover: none), (pointer: coarse)')?.matches === true;
+  let qrTouchOpen = false, qrPointerInside = false, qrFocusInside = false;
+  let qrLastTouchInside = false;
+  const inComposer = node => !!node?.closest?.('#send_form, #qr--bar');
+  const inDrawer = node => !!node?.closest?.('#fd-qr, #fd-panel');
+  function syncQrExpanded() {
+    const expanded = cfg?.enabled && cfg.qrHoverShow &&
+      (qrTouchMode ? qrTouchOpen : qrPointerInside || qrFocusInside);
+    document.body?.classList.toggle(QR_EXPANDED_CLASS, !!expanded);
+  }
+  function watchQrInteraction() {
+    const isMouse = ev => ev.pointerType === 'mouse';
+    const mouseAt = node => {
+      // When collapsed, hovering the retained shortcut must not move it
+      // before the user can click it.
+      if (inDrawer(node)) return qrPointerInside || qrFocusInside;
+      return inComposer(node);
+    };
+    document.addEventListener('pointerover', ev => {
+      if (!isMouse(ev)) return;
+      qrTouchMode = false;
+      qrPointerInside = mouseAt(ev.target);
+      syncQrExpanded();
+    }, true);
+    document.addEventListener('pointerout', ev => {
+      if (!isMouse(ev)) return;
+      qrPointerInside = mouseAt(ev.relatedTarget);
+      syncQrExpanded();
+    }, true);
+    document.addEventListener('pointerdown', ev => {
+      if (isMouse(ev)) return;
+      qrTouchMode = true;
+      qrLastTouchInside = inComposer(ev.target) || inDrawer(ev.target);
+      if (!inDrawer(ev.target)) qrTouchOpen = inComposer(ev.target);
+      syncQrExpanded();
+    }, true);
+    document.addEventListener('focusin', ev => {
+      if (inDrawer(ev.target)) return;
+      qrFocusInside = inComposer(ev.target);
+      if (qrTouchMode) qrTouchOpen = qrFocusInside;
+      syncQrExpanded();
+    }, true);
+    document.addEventListener('focusout', ev => {
+      qrFocusInside = inComposer(ev.relatedTarget) && !inDrawer(ev.relatedTarget);
+      if (qrTouchMode && !qrFocusInside && !inDrawer(ev.relatedTarget) && (ev.relatedTarget != null || !qrLastTouchInside)) {
+        qrTouchOpen = false;
+      }
+      syncQrExpanded();
+    }, true);
+    // Re-evaluate initial focus/hover (including a restored editor session).
+    qrFocusInside = inComposer(document.activeElement) && !inDrawer(document.activeElement);
+    qrPointerInside = !qrTouchMode && !!document.querySelector('#send_form:hover, #qr--bar:hover');
+    if (qrTouchMode) qrTouchOpen = qrFocusInside;
+    syncQrExpanded();
+  }
+
   function applyQrHoverShow() {
     const body = document.body;
     if (!body) return;
     const on = !!cfg?.enabled;
     body.classList.toggle(QR_HOVER_CLASS, on && cfg.qrHoverShow);
+    syncQrExpanded();
     body.classList.toggle(QR_HEIGHT_FIXED_CLASS, on && cfg.qrHeightEnabled);
     body.classList.toggle(QR_HEIGHT_AUTO_CLASS, !!(on && cfg.qrHeightAuto));
     if (on && cfg.qrHeightEnabled) {
@@ -805,7 +866,7 @@ export function installLayout(dock) {
     cb.type = 'checkbox';
     cb.dataset.blAct = 'toggle-qr-hover';
     cb.title = '快捷回复栏平时收起，鼠标移到输入区时展开';
-    label.append(cb, h('span', '', '悬停显示（仅鼠标，收纳盒在栏内时常显）'));
+    label.append(cb, h('span', '', '自动收起（鼠标悬停 / 触屏点击输入区展开）'));
 
     const sub = h('div', 'bl-qr-height');
     const toggles = h('div', 'bl-qr-height-toggles');
@@ -1228,6 +1289,7 @@ export function installLayout(dock) {
     activeTab = TABS.some((t) => t.id === cfg.panel.tab) ? cfg.panel.tab : 'qr';
     ensureMenuEntry();
     watch();
+    watchQrInteraction();
     applyAll();
     log('v' + VERSION + ' 已就绪');
   }
