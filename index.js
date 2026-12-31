@@ -1,64 +1,6 @@
-const modules = [
-    ['tavern-optimize-helper', '优化助手', '设置'],
-    ['variable-quick-edit', '变量速改', '编辑', () => window.__VQE__.panel.open()],
-    ['button-layout', '按钮排版台', '排版', () => window.ButtonLayout.open()],
-    ['floating-dock', '收纳盒', '设置'],
-    ['dragon', '小龙娘', '设置'],
-    ['preset-stitcher', '预设缝合台', '缝合', () => window.__PST_STITCHER_V1__.open()],
-    ['destiny-opening', '命定开局生成器', '开局', () => window.DestinyOpening.open()],
-];
-
-function scheduleOpening(load) {
-    const selector = 'iframe[id^="TH-message--"]';
-    if (document.querySelector(selector)) return load();
-    let started = false;
-    function run() {
-        if (started) return;
-        started = true;
-        observer.disconnect();
-        load();
-    }
-    const observer = new MutationObserver(records => {
-        for (const record of records) {
-            for (const node of record.addedNodes) {
-                if (node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector))) return run();
-            }
-        }
-    });
-    observer.observe(document.querySelector('#chat') || document.body, { childList: true, subtree: true });
-    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1500 });
-    else setTimeout(run, 200);
-}
-
-// Only long-lived button observers share this stream. Chat-specific listeners
-// (e.g. the opening iframe detector) must still see message updates.
-function createButtonObserver() {
-    const listeners = new Set();
-    const observer = new MutationObserver(records => {
-        const changes = records.filter(({ target, addedNodes, removedNodes }) => {
-            if (target.closest('#chat, #fd-root, #bl-panel, #weuor-toolbox')) return false;
-            for (const nodes of [addedNodes, removedNodes]) {
-                for (const node of nodes) {
-                    if (node.nodeType === 1 && !node.matches('.bl-break, #fd-root, #bl-panel, #chat')) return true;
-                }
-            }
-            return false;
-        });
-        if (!changes.length) return;
-        for (const listener of listeners) {
-            try { listener(changes); }
-            catch (error) { console.error('[酒馆工具箱] 按钮监听失败', error); }
-        }
-    });
-    return listener => {
-        if (!listeners.size) observer.observe(document.body, { childList: true, subtree: true });
-        listeners.add(listener);
-        return () => {
-            listeners.delete(listener);
-            if (!listeners.size) observer.disconnect();
-        };
-    };
-}
+import { modules, scheduleOpening, createButtonObserver } from './core/runtime.js';
+import { profiles } from './core/profiles.js';
+import { mountCenter } from './core/center.js';
 
 function start() {
     if (window.__weuorToolboxStarted) return;
@@ -69,11 +11,11 @@ function start() {
     panel.className = 'inline-drawer';
     panel.innerHTML = `
         <div class="inline-drawer-toggle inline-drawer-header">
-            <b>酒馆工具箱</b>
+            <b>酒馆工具箱 · 0.2.0 Beta</b>
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">
-            <div class="weuor-controls"></div>
+            <div class="weuor-center"></div><div class="weuor-controls"></div>
             <small>开关刷新后生效，请勿同时启用对应独立插件或脚本。</small>
             <div id="weuor-helper" hidden></div>
         </div>`;
@@ -100,10 +42,10 @@ function start() {
     stats.querySelector('button').onclick = refresh;
     const content = panel.querySelector('.weuor-controls');
     const helperPanel = panel.querySelector('#weuor-helper');
-    const dockEnabled = localStorage.getItem('weuor-tavern-toolbox:floating-dock') !== 'off';
-    const dragonKey = 'weuor-tavern-toolbox:dragon';
-    if (localStorage.getItem(dragonKey) === null) localStorage.setItem(dragonKey, dockEnabled ? 'on' : 'off');
-    window.__weuorFeatures = {dock: dockEnabled, dragon: localStorage.getItem(dragonKey) !== 'off'};
+    const config = profiles(modules.map(([id]) => id));
+    const rows = new Map();
+    let center;
+    window.__weuorFeatures = {dock:config.enabled('floating-dock'), dragon:config.enabled('dragon')};
     for (const [id, name, action, open] of modules) {
         const dragon = id === 'dragon';
         const dock = dragon || id === 'floating-dock';
@@ -113,7 +55,7 @@ function start() {
             helper.hidden = true;
             helper.style.gridColumn = '1 / -1';
         }
-        const key = 'weuor-tavern-toolbox:' + id;
+        const key = config.key(id);
         const label = document.createElement('label');
         label.className = 'checkbox_label';
         const input = document.createElement('input');
@@ -129,21 +71,26 @@ function start() {
             button.setAttribute('aria-expanded', 'false');
             helper.textContent = '正在加载设置…';
         }
-        let ready = false;
+        let ready = false, failed = false;
         let showSettings;
         const update = () => {
             const pending = input.checked !== enabled;
-            if (dock && pending && !helper.hidden) {
+            if (!open && pending && !helper.hidden) {
                 helper.hidden = true;
-                if (!dragon) window.FloatingDock?.closeSettings?.();
+                if (dock && !dragon) window.FloatingDock?.closeSettings?.();
                 button.setAttribute('aria-expanded', 'false');
             }
             button.disabled = pending || !ready;
-            button.textContent = pending ? '待刷新' : !enabled ? '未启用' : !ready ? '加载中' :
+            button.textContent = pending ? '待刷新' : !enabled ? '未启用' : failed ? '失败' : !ready ? '加载中' :
                 !open && !helper.hidden ? '收起' : action;
+            center?.update();
         };
         input.onchange = () => {
-            localStorage.setItem(key, input.checked ? 'on' : 'off');
+            try { localStorage.setItem(key, input.checked ? 'on' : 'off'); }
+            catch (error) {
+                input.checked = !input.checked;
+                center.report(name, '保存', error);
+            }
             update();
         };
         button.onclick = async () => {
@@ -158,18 +105,24 @@ function start() {
                         else await window.FloatingDock.showSettings(helper);
                     } catch (error) {
                         console.error('[酒馆工具箱] 设置', name, error);
+                        center.report(name, '设置', error);
                         helper.textContent = name + '设置加载失败，请收起后重试。';
                     }
-                } else if (!helper.hidden) await showSettings();
+                } else if (!helper.hidden) {
+                    try { await showSettings(); }
+                    catch (error) { center.report(name, '设置', error); }
+                }
                 return;
             }
             try { await open(); }
             catch (error) {
                 console.error('[酒馆工具箱]', name, error);
+                center.report(name, "打开", error);
                 window.toastr?.error(name + '打开失败');
             }
         };
         update();
+        rows.set(id, {input, enabled, helper, button, update});
         label.append(input, name);
         content.append(label, button);
         if (dock) content.append(helper);
@@ -188,14 +141,16 @@ function start() {
             }
             const startTime = performance.now();
             const path = dock ? './floating-dock/index.js' : id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
-            import(dock || id === 'button-layout' ? path + '?v=0.1.33' : path).then(module => {
+            import(dock || id === 'button-layout' ? path + '?v=0.2.0-beta.1' : path).then(async module => {
+                if (dock) await window.FloatingDock.ready;
                 window.__weuorStats.record(name + '入口加载', startTime);
                 showSettings = module.showSettings;
                 ready = true;
                 update();
             }).catch(error => {
-                button.textContent = '失败';
-                label.append('（加载失败）');
+                failed = true;
+                update();
+                center.report(name, '加载', error);
                 console.error('[酒馆工具箱]', name, error);
             });
         };
@@ -205,6 +160,7 @@ function start() {
             else setTimeout(load, 300);
         } else load();
     }
+    center = mountCenter(panel, config, rows);
     const mount = () => {
         const container = document.querySelector('#extensions_settings2, #extensions_settings, #extensions_settings_content');
         if (container) container.prepend(panel);

@@ -14,3 +14,13 @@
 #weuor-toolbox .weuor-controls button:disabled { opacity: .6; cursor: default; }
 #weuor-toolbox small { display: block; opacity: .8; margin-bottom: 8px; }
 #weuor-helper[hidden] { display: none; }
+#weuor-toolbox .weuor-center { margin: 10px 0; padding: 10px; border: 1px solid #9296ac55; border-radius: 10px; background: #8793b00c; }
+#weuor-toolbox .weuor-center :is(.wt-bar,.wt-actions,.wt-changes):not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; }
+#weuor-toolbox .weuor-center button { font:inherit; font-size:.9em; color:inherit; background:#9296ac20; border:1px solid #9296ac55; padding:7px 10px; border-radius:7px; cursor:pointer; }
+#weuor-toolbox .weuor-center button:disabled { opacity:.45; cursor:default; }
+#weuor-toolbox .wt-actions button { flex:1 1 42%; }
+#weuor-toolbox summary { cursor:pointer; padding:7px 0; }
+#weuor-toolbox .weuor-center :is(p,.wt-log,[role=status],.wt-changes) { font-size:.88em; line-height:1.55; overflow-wrap:anywhere; }
+#weuor-toolbox .wt-log { white-space:pre-line; max-height:10em; overflow:auto; }
+#weuor-toolbox .weuor-center [hidden] {display:none!important}
+#weuor-toolbox .wt-changes { margin:8px 0; font-weight:bold; }
