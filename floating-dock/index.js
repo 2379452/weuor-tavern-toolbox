@@ -1,4 +1,6 @@
-import { createStorage } from './storage.js';
+import { createShortcut, protectedNode } from './shortcut.js';
+import { createRegistry } from './registry.js?v=0.2.0-beta.3';
+import { createStorage } from './storage.js?v=0.2.0-beta.3';
 import { createMotion } from './motion.js';
 import { createInteraction } from './interaction.js';
 import { createDialogue } from './dialogue.js';
@@ -24,9 +26,11 @@ if (!window.FloatingDock) {
     if (window.__fdLoaded) return;
     window.__fdLoaded = true;
 
-    const VERSION = '1.9.3';
+    const VERSION = '2.0.0-beta.3';
     const hasDragon = window.__weuorFeatures?.dragon !== false;
     const hasDock = window.__weuorFeatures?.dock !== false;
+    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.3').then(
+        module => ({module}), error => ({error})) : null;
     const ADOPT_CLASS = 'fd-adopted';
 
     const S = {
@@ -35,7 +39,6 @@ if (!window.FloatingDock) {
         items: [],
         discovered: [],
         els: {},
-        view: 'list',         // list | settings
         drag: null,
         picking: false,
         timers: [],
@@ -134,7 +137,7 @@ if (!window.FloatingDock) {
             if (root.querySelector('style[' + SHADOW_STYLE_ATTR + ']')) return;
             const st = document.createElement('style');
             st.setAttribute(SHADOW_STYLE_ATTR, '1');
-            st.textContent = '.' + ADOPT_CLASS + ' { visibility: hidden !important; pointer-events: none !important; }';
+            st.textContent = '.' + ADOPT_CLASS + ', .bl-ball-hidden { visibility: hidden !important; pointer-events: none !important; }';
             root.appendChild(st);
         } catch (e) { /* ignore */ }
     }
@@ -165,7 +168,7 @@ if (!window.FloatingDock) {
             if (cur !== document.body) {
                 const parent = cur.parentElement;
                 const siblingParent = parent || (queryRoot && queryRoot.nodeType === 11 ? queryRoot : null);
-                const cls = Array.prototype.filter.call(cur.classList || [], (c) => c && c.indexOf('fd-') !== 0);
+                const cls = Array.prototype.filter.call(cur.classList || [], (c) => c && c !== 'bl-ball-hidden' && c.indexOf('fd-') !== 0);
                 let usedCls = [];
                 let uniqueInParent = false;
                 if (siblingParent && siblingParent.children) {
@@ -257,11 +260,12 @@ if (!window.FloatingDock) {
     }
 
     function resolveTarget(it) {
+        if (it.source) return registry.resolve(it);
         const ball = safeQuery(it.selector);
-        if (ball) return maybeMigrateShadowItem(it, ball);
+        if (ball) return protectedNode(ball) ? null : maybeMigrateShadowItem(it, ball);
         if (it.hostSelector) {
             const host = safeQuery(it.hostSelector);
-            if (host) return pickTarget(host) || host;
+            if (host && !protectedNode(host)) return pickTarget(host) || host;
         }
         return null;
     }
@@ -291,7 +295,7 @@ if (!window.FloatingDock) {
                 const sList = host.shadowRoot.querySelectorAll(clickable);
                 for (const n of sList) {
                     const cs = getComputedStyle(n);
-                    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+                    if (cs.display === 'none' || (cs.visibility === 'hidden' && !host.classList.contains('bl-ball-hidden'))) continue;
                     const r = n.getBoundingClientRect();
                     if (r.width < 18 || r.height < 18 || r.width > 150 || r.height > 150) continue;
                     const a = r.width * r.height;
@@ -355,15 +359,17 @@ if (!window.FloatingDock) {
     /* ============================ 收纳 / 释放 ============================ */
 
     function applyHide(it) {
+        if (it.source) return;
         if (!it.hidden) return;
         const node = resolveTarget(it);
-        if (!node || node.closest?.("#fd-root, #fd-panel, #fd-qr")) return;
+        if (!node || protectedNode(node)) return;
         ensureAdoptStyle(node);
         node.classList.add(ADOPT_CLASS);
         node.setAttribute('data-fd-item', it.id);
     }
 
     function releaseHide(it) {
+        if (it.source) return;
         const node = resolveTarget(it);
         if (!node) return;
         node.classList.remove(ADOPT_CLASS);
@@ -448,7 +454,8 @@ if (!window.FloatingDock) {
                 rescan(true);
                 return;
             }
-            simulateClick(node);
+            if (it.source) node.click();
+            else simulateClick(node);
         }
         pulseItem(it.id);
         if (S.settings.autoCollapse) setTimeout(closePanel, 180);
@@ -463,10 +470,10 @@ if (!window.FloatingDock) {
         setTimeout(() => btn.classList.remove('is-pulse'), 700);
     }
 
-    function adopt(node, opts) {
+    function adopt(node, opts, batch = false) {
         opts = opts || {};
         if (!node || node.nodeType !== 1) return null;
-        if (isExcluded(node)) return null;
+        if (isExcluded(node) || protectedNode(node)) return null;
         const origin = node;
         node = pickTarget(node) || node;
         const preset = presetFor(node) || presetFor(origin);
@@ -493,36 +500,48 @@ if (!window.FloatingDock) {
             builtin: !!opts.builtin,
         };
         S.items.push(it);
+        registry.claim(node, origin);
         S.discovered = S.discovered.filter((d) => d.el !== node && d.el !== origin);
         applyHide(it);
+        if (batch) return it;
         save();
         renderPanel();
-        updateBadge();
+        registry.refresh();
         toast('已收纳：' + it.label);
         return it;
+    }
+
+    function adoptMany(candidates) {
+        if (!S.settings.enabled) return 0;
+        let count = 0;
+        try {
+            for (const d of candidates) {
+                if (d.el.isConnected && adopt(d.el,{label:d.label,icon:d.icon},true)) count++;
+            }
+        } finally {
+            if (count) {
+                save();
+                renderPanel();
+                registry.syncBalls(S.discovered);
+                registry.refresh();
+            }
+        }
+        return count;
     }
 
     function removeItem(it) {
         releaseHide(it);
         S.items = S.items.filter((i) => i !== it);
+        if (it.source) registry.apply();
         save();
         renderPanel();
-        updateBadge();
-    }
-
-    function ignoreItem(it) {
-        releaseHide(it);
-        if (it.selector && S.settings.ignored.indexOf(it.selector) === -1) {
-            S.settings.ignored.push(it.selector);
-            if (S.settings.ignored.length > 200) S.settings.ignored.shift();
-        }
-        removeItem(it);
+        registry.refresh();
     }
 
     /* ============================ 自动发现 ============================ */
 
     const EXCLUDE_SEL = [
-        '#fd-root', '#fd-panel', '#fd-qr', '#chat', '#send_form', '#form_sheld', '#top-bar', '#top-settings-holder',
+        '#bl-panel', '.bl-backdrop', '#extensionsMenu', '#qr--bar', '#fd-root', '#fd-panel', '#fd-qr', '#chat', '#send_form', '#form_sheld', '#top-bar', '#top-settings-holder',
         '#character_popup', '#dialogue_popup', '#right-nav-panel', '#left-nav-panel',
         '#user-settings-block', '#extensions_settings', '#extensions_settings2',
         '#world_popup', '#options', '.drawer-content', '.mes', '.toast', '.toast-container',
@@ -533,7 +552,7 @@ if (!window.FloatingDock) {
         while (cur && cur.nodeType === 1) {
             try {
                 if (cur.closest(EXCLUDE_SEL)) return true;
-                if (cur.closest('#fd-root, #fd-panel, #fd-qr')) return true;
+                if (cur.closest('#fd-root, #fd-panel, #fd-qr, #fd-wand-item')) return true;
             } catch (e) { /* ignore */ }
             const rn = typeof cur.getRootNode === 'function' ? cur.getRootNode() : null;
             cur = (rn && rn.nodeType === 11 && rn.host) ? rn.host : null;
@@ -543,11 +562,11 @@ if (!window.FloatingDock) {
 
     function isFloating(node) {
         if (!node || !node.isConnected) return false;
-        if (node.closest('#fd-root, #fd-panel, #fd-qr')) return false;
+        if (node.closest('#fd-root, #fd-panel, #fd-qr, #fd-wand-item')) return false;
         let cs;
         try { cs = getComputedStyle(node); } catch (e) { return false; }
         if (!cs) return false;
-        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        if (cs.display === 'none' || (cs.visibility === 'hidden' && !node.classList.contains('bl-ball-hidden'))) return false;
         if (parseFloat(cs.opacity || '1') < 0.05) return false;
         const pos = cs.position;
         if (pos !== 'fixed') {
@@ -597,10 +616,14 @@ if (!window.FloatingDock) {
         return roots;
     }
 
+    function shouldScan() {
+        return (S.settings.enabled && S.settings.autoDiscover) || registry.hasHiddenBalls;
+    }
+
     function scanDeep(force) {
         if (!hasDock) return;
-        if (!S.ready || !S.settings || !S.settings.enabled) return;
-        if (!S.settings.autoDiscover && !force) return;
+        if (!S.ready || !S.settings) return;
+        if (!force && !shouldScan()) return;
         const now = Date.now();
         if (!force && now - S.lastDeepScan < 700) return;
         S.lastDeepScan = now;
@@ -625,12 +648,13 @@ if (!window.FloatingDock) {
         ) : [];
         const targets = new Set(list.map(d => d.el));
         for (const host of found) {
-            if (list.length >= 12) break;
+
+            ensureAdoptStyle(host);
             const node = pickTarget(host) || host;
             if (targets.has(node)) continue;
             const sel = selectorFor(node);
             if (!sel || adoptedSelectors.has(sel) || ignored.has(sel)) continue;
-            if (S.items.some((i) => { const t = safeQuery(i.selector); return t && (t === node || t.contains(node)); })) continue;
+            if (S.items.some((i) => { const t = i.source ? null : safeQuery(i.selector); return t && (t === node || t.contains(node)); })) continue;
             if (list.some((d) => d.el.contains(node) || node.contains(d.el))) continue;
             const preset = presetFor(host) || presetFor(node);
             targets.add(node);
@@ -642,18 +666,16 @@ if (!window.FloatingDock) {
                 label: (preset && preset.label) || describe(node, host),
                 icon: (preset && preset.icon) || '✦',
             });
-            if (list.length >= 12) break;
+
         }
         const changed = list.length !== S.discovered.length || list.some((d, i) => {
             const old = S.discovered[i];
             return old.el !== d.el || old.label !== d.label || old.selector !== d.selector || old.icon !== d.icon;
         });
         S.discovered = list;
+        registry.syncBalls(list);
+        if (changed) registry.refresh();
         updateBadge();
-        if (changed && S.els?.management) refreshEmbedded();
-        if (changed && S.view === 'settings' && S.els.panel && S.els.panel.classList.contains('is-open')) {
-            renderPanel();
-        }
     }
 
     // Match the scan boundaries used by collectRoots, even in a shadow tree.
@@ -680,7 +702,7 @@ if (!window.FloatingDock) {
             needsFullScan = false;
             if (document.hidden) return;
             tick();
-            if (!S.ready || !S.settings.enabled || !S.settings.autoDiscover) return;
+            if (!S.ready || !shouldScan()) return;
             if (full) return scanDeep(true);
             const started = performance.now();
             try { performScan(roots); }
@@ -691,7 +713,7 @@ if (!window.FloatingDock) {
     function startObserver() {
         if (S.observer) return;
         const onChanges = records => {
-            if (document.hidden || !S.settings.enabled) return;
+            if (document.hidden || (!S.settings.enabled && !registry.hasHiddenBalls)) return;
             let changed = false;
             for (const { target, addedNodes, removedNodes } of records) {
                 if (target.closest('#qr--bar, #extensionsMenu, #bl-panel') || isExcluded(target)) continue;
@@ -700,7 +722,7 @@ if (!window.FloatingDock) {
                     for (const node of nodes) {
                         if (node.nodeType !== 1 || node.matches('script, style, link, noscript, #qr--bar, #extensionsMenu, #bl-panel, .bl-break') || isExcluded(node)) continue;
                         changed = true;
-                        if (S.settings.autoDiscover) {
+                        if (shouldScan()) {
                             if (node.id === 'movingDivs' || dirtyBranches.size >= 32) needsFullScan = true;
                             else if (!needsFullScan) dirtyBranches.add(boundary ? node : branchOf(target));
                         }
@@ -719,9 +741,9 @@ if (!window.FloatingDock) {
     function tick() {
         if (!S.ready || !S.settings || !S.settings.enabled) return;
         for (const it of S.items) {
-            if (!it.hidden) continue;
+            if (it.source || !it.hidden) continue;
             const node = resolveTarget(it);
-            if (node && !node.classList.contains(ADOPT_CLASS)) {
+            if (node && !protectedNode(node) && !node.classList.contains(ADOPT_CLASS)) {
                 ensureAdoptStyle(node);
                 node.classList.add(ADOPT_CLASS);
                 node.setAttribute('data-fd-item', it.id);
@@ -804,8 +826,7 @@ if (!window.FloatingDock) {
 
         const panel = el('div', { id: 'fd-panel', class: 'fd-panel', role: 'dialog', 'aria-label': '收纳盒' });
         const viewList = el('div', { class: 'fd-view fd-view-list', id: 'fd-view-list' });
-        const viewSettings = el('div', { class: 'fd-view fd-view-settings', id: 'fd-view-settings', hidden: true });
-        panel.append(viewList, viewSettings);
+        panel.append(viewList);
 
         const notice = el('span', { class: 'fd-notice', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
         S.els.notice = notice;
@@ -858,7 +879,7 @@ if (!window.FloatingDock) {
         S.els.ball = ball;
         S.els.panel = panel;
         S.els.viewList = viewList;
-        S.els.viewSettings = viewSettings;
+
         S.els.badge = ball.querySelector('.fd-ball-badge');
 
         if (hasDragon) bindDrag();
@@ -952,37 +973,12 @@ if (!window.FloatingDock) {
 
     function updateBadge() {} // Keep legacy API hooks silent.
 
-    function installShortcut() {
-        const button = S.els.shortcut = el('button', {
-            id:'fd-qr', type:'button', class:'qr--button menu_button interactable',
-            'aria-controls':'fd-panel', 'aria-expanded':'false', title:'收纳盒'
-        }, '收纳盒');
-        button.addEventListener('click', e => {
-            e.preventDefault();
-            e.stopPropagation();
-            togglePanel();
-        });
-        function mount() {
-            const bar = document.getElementById('qr--bar');
-            const host = bar?.querySelector('.qr--buttons') || bar;
-            if (host && !host.contains(button)) host.append(button);
-            if (S.els.panel.classList.contains('is-open')) positionPanel();
-        }
-        mount();
-        new MutationObserver(records => {
-            if (!button.isConnected || records.some(r => r.target.id === 'qr--bar')) {
-                if (document.getElementById('qr--bar')) mount();
-            }
-        }).observe(document.body, {childList:true, subtree:true});
-    }
-
     /* ---------- 面板开合 ---------- */
 
     function openPanel() {
-        if (!hasDock) return;
+        if (!hasDock || !S.settings.enabled) return;
         if (!S.els.panel) return;
 
-        S.view = 'list';
         const p = S.els.panel;
         renderPanel();
         p.classList.add('is-open');
@@ -993,7 +989,6 @@ if (!window.FloatingDock) {
 
     function closePanel() {
         if (!S.els.panel) return;
-        S.view = 'list';
         S.els.panel.classList.remove('is-open');
         S.els.panel.setAttribute('aria-hidden', 'true');
         S.els.shortcut?.setAttribute('aria-expanded', 'false');
@@ -1010,7 +1005,7 @@ if (!window.FloatingDock) {
         const {x,y,right,bottom} = viewportBounds();
         const b = S.els.shortcut?.getBoundingClientRect();
         const anchor = b?.width && b.bottom > y && b.top < bottom;
-        const width = Math.min(S.view === 'settings' ? 300 : 62, right-x-16);
+        const width = Math.min(62, right-x-16);
         const center = anchor ? b.left+b.width/2 : (x+right)/2;
         const above = anchor ? b.top-y-16 : bottom-y-16;
         const below = anchor ? bottom-b.bottom-16 : 0;
@@ -1023,19 +1018,8 @@ if (!window.FloatingDock) {
     }
 
 
-    function setView(v) {
-        S.view = v === 'settings' ? 'settings' : 'list';
-        renderPanel();
-        if (S.els.panel && S.els.panel.classList.contains('is-open')) positionPanel();
-    }
-
     function renderPanel() {
-        if (!S.els.viewList || !S.els.viewSettings) return;
-        const isSettings = S.view === 'settings';
-        S.els.viewList.hidden = isSettings;
-        S.els.viewSettings.hidden = !isSettings;
-        if (isSettings) renderSettings();
-        else { renderDock(); refreshEmbedded(); }
+        if (S.els.viewList) renderDock();
         updateBadge();
     }
 
@@ -1075,101 +1059,11 @@ if (!window.FloatingDock) {
         box.append(add);
 
         const gear = el('button', { class: 'fd-dock-item fd-dock-gear', type: 'button', title: '设置', 'aria-label': '设置' }, '⚙');
-        gear.addEventListener('click', (e) => { e.stopPropagation(); setView('settings'); });
+        gear.addEventListener('click', (e) => { e.stopPropagation(); closePanel(); window.ButtonLayout?.open('drawer'); });
         box.append(gear);
     }
 
     /* ---------- 设置页 ---------- */
-
-    function refreshEmbedded() {
-        if (S.els.management && !S.els.settingsHost.hidden) {
-            drawSettings(S.els.management, true);
-        }
-    }
-
-    function renderSettings() {
-        if (S.view === 'settings') drawSettings(S.els.viewSettings, false);
-        refreshEmbedded();
-    }
-
-    function drawSettings(box, embedded) {
-        box.textContent = '';
-
-        const head = el('div', { class: 'fd-set-head' });
-        const back = el('button', { class: 'fd-set-back', type: 'button', 'aria-label': '返回' }, '‹');
-        back.addEventListener('click', (e) => { e.stopPropagation(); setView('list'); });
-        if (!embedded) head.append(back);
-        head.append(el('span', { class: 'fd-set-title' }, '收纳设置'), el('small', { class: 'fd-set-ver' }, 'v' + VERSION));
-        box.append(head);
-
-
-        box.append(checkRow('自动发现新的悬浮球', S.settings.autoDiscover, (v) => {
-            S.settings.autoDiscover = v;
-            renderSettings();
-            if (v) scanDeep(true);
-            save();
-        }));
-        box.append(checkRow('唤醒后自动收起', S.settings.autoCollapse, (v) => {
-            S.settings.autoCollapse = v;
-            renderSettings();
-            save();
-        }));
-
-        // 已收纳
-        box.append(el('div', { class: 'fd-set-section' }, '已收纳 · ' + S.items.length));
-        if (!S.items.length) box.append(el('div', { class: 'fd-set-hint' }, '还没有收纳任何东西'));
-        for (const it of S.items) {
-            const row = el('div', { class: 'fd-set-item' });
-            const icoBtn = el('button', {
-                class: 'fd-set-ico-btn',
-                type: 'button',
-                title: '点击设置图标',
-                style: 'width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--fd-line); background: var(--fd-panel-2); color: inherit; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; margin-right: 8px; flex-shrink: 0;'
-            }, iconOf(it));
-            icoBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const next = window.prompt('为「' + it.label + '」设置图标（可输入 emoji 或文字）：', it.icon || '');
-                if (next !== null) {
-                    it.icon = next.trim() || '✦';
-                    save();
-                    renderSettings();
-                }
-            });
-            row.append(icoBtn, el('span', { class: 'fd-set-item-name' }, it.label));
-            const b = el('button', { class: 'fd-set-mini', type: 'button' }, '释放');
-            b.addEventListener('click', (e) => { e.stopPropagation(); removeItem(it); });
-            row.append(b);
-            box.append(row);
-        }
-
-        // 发现
-        if (S.discovered.length) {
-            box.append(el('div', { class: 'fd-set-section fd-set-section-new' }, '发现 · ' + S.discovered.length));
-            for (const d of S.discovered) {
-                const row = el('div', { class: 'fd-set-item' });
-                row.append(el('span', { class: 'fd-set-item-name' }, d.label));
-                const b = el('button', { class: 'fd-set-mini fd-set-mini-add', type: 'button' }, '收纳');
-                b.addEventListener('click', (e) => { e.stopPropagation(); adopt(d.el, { label: d.label }); scanDeep(true); });
-                row.append(b);
-                box.append(row);
-            }
-        }
-
-        // 底部操作
-        const ops = el('div', { class: 'fd-set-ops' });
-        const pick = el('button', { class: 'fd-set-btn fd-set-btn-primary', type: 'button' }, S.picking ? '点选中…' : '点选收纳');
-        pick.addEventListener('click', (e) => { e.stopPropagation(); setPicking(!S.picking); });
-        const all = el('button', { class: 'fd-set-btn', type: 'button' }, '全部收纳');
-        all.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const listNow = S.discovered.slice();
-            if (!listNow.length) { toast('没有发现新的悬浮球'); return; }
-            for (const d of listNow) adopt(d.el, { label: d.label });
-            scanDeep(true);
-        });
-        ops.append(pick, all);
-        box.append(ops);
-    }
 
     function sliderRow(label, value, min, max, step, onInput, fmt) {
         const row = el('label', { class: 'fd-set-row fd-set-slider' });
@@ -1355,7 +1249,7 @@ if (!window.FloatingDock) {
         S.picking = !!on;
         document.body.classList.toggle('fd-picking', S.picking);
         S.els.shortcut?.classList.toggle('active', S.picking);
-        renderSettings();
+        registry.refresh();
     }
 
     function onPickPointer(e) {
@@ -1364,7 +1258,7 @@ if (!window.FloatingDock) {
         const t = (path && path.length ? path[0] : null) || e.target;
         if (t?.closest?.('#weuor-toolbox')) return;
         if (!t || (S.els.root && (S.els.root === t || (path ? path.includes(S.els.root) : S.els.root.contains(t))))) return;
-        if (t?.closest?.('#fd-panel, #fd-qr')) return;
+        if (t?.closest?.('#fd-panel, #fd-qr, #fd-wand-item')) return;
         e.preventDefault();
         e.stopPropagation();
         const node = (t.nodeType === 1) ? t : t.parentElement;
@@ -1378,108 +1272,9 @@ if (!window.FloatingDock) {
     /* ============================ 酒馆扩展设置区（统一标准抽屉格式） ============================ */
 
 
-    function mountSettings(embeddedHost) {
-
-        if (window.__weuorToolboxStarted && !embeddedHost) {
-            mountWandMenu();
-            return;
-        }
-        const host = embeddedHost || document.querySelector('#extensions_settings2') || document.querySelector('#extensions_settings');
-        if (!host) return;
-        const old = !embeddedHost && host.querySelector('#fd-settings');
-        if (old) old.remove();
-
-        const box = el('div', { id: 'fd-settings', class: 'extension_container' });
-        const drawer = el('div', { class: 'inline-drawer' });
-
-        const header = el('div', { class: 'inline-drawer-toggle inline-drawer-header' });
-        const titleB = el('b', {}, '收纳盒');
-        titleB.append(el('small', { style: 'opacity: 0.6; font-weight: normal; margin-left: 6px;' }, 'v' + VERSION));
-        const icon = el('div', {
-            class: 'inline-drawer-icon fa-solid fa-circle-chevron-down down interactable',
-            role: 'button',
-            tabindex: '0'
-        });
-        header.append(titleB, icon);
-
-        const content = el('div', { class: embeddedHost ? 'fd-controls' : 'inline-drawer-content' });
-
-        // 1. 启用与隐藏开关
-        const switchRow = el('div', { class: 'flex-container flexGap10', style: 'align-items: center; flex-wrap: wrap; margin-bottom: 6px;' });
-
-        const enabledRow = el('label', { class: 'checkbox_label flex-container', style: 'cursor: pointer;' });
-        const enabled = el('input', { type: 'checkbox', id: 'fd_ext_enabled' });
-        enabled.checked = S.settings.enabled !== false;
-        enabled.addEventListener('change', () => {
-            S.settings.enabled = !!enabled.checked;
-            applyEnabled();
-            save();
-        });
-        enabledRow.append(enabled, el('span', {}, '启用收纳盒'));
-
-        switchRow.append(enabledRow);
-        content.append(switchRow);
-
-        // 3. 操作按钮
-        const btns = el('div', { class: 'flex-container gap10px', style: 'margin-top: 10px; flex-wrap: wrap;' });
-        const bOpen = el('div', { class: 'menu_button interactable', role: 'button', tabindex: '0' }, '打开收纳盒');
-        bOpen.addEventListener('click', () => {
-            togglePanel();
-        });
-        const bTuck = el('div', { class: 'menu_button interactable', role: 'button', tabindex: '0' }, S.settings.tucked ? '从侧边取出' : '贴边隐藏');
-        bTuck.addEventListener('click', () => {
-            if (S.settings.tucked) untuck(); else tuck();
-            bTuck.textContent = S.settings.tucked ? '从侧边取出' : '贴边隐藏';
-        });
-        const bScan = el('div', { class: 'menu_button interactable', role: 'button', tabindex: '0' }, '立即扫描悬浮窗');
-        bScan.addEventListener('click', () => {
-            scanDeep(true);
-            toast('发现 ' + S.discovered.length + ' 个可收纳对象');
-        });
-        if (!embeddedHost) btns.append(bOpen, bTuck);
-        btns.append(bScan);
-        content.append(btns);
-
-        content.append(el('small', {}, '从快捷回复栏打开收纳盒。'));
-
-        if (embeddedHost) {
-            S.els.settingsHost = host;
-            S.els.management = el('div', { class: 'fd-management' });
-            content.append(S.els.management);
-            host.replaceChildren(content);
-            refreshEmbedded();
-            return;
-        }
-        drawer.append(header, content);
-        box.append(drawer);
-
-        host.prepend(box);
-        mountWandMenu();
-    }
-
-    function mountWandMenu() {
-        if (!hasDock) return;
-        const menu = document.querySelector('#extensionsMenu');
-        if (!menu) return;
-        let item = menu.querySelector('#fd-wand-item');
-        if (!item) {
-            item = el('div', {
-                id: 'fd-wand-item',
-                class: 'list-group-item flex-container flexGap5 interactable',
-                role: 'button',
-                tabindex: '0'
-            });
-            item.innerHTML = '<span class="fa-solid fa-box-archive" style="width: 20px; text-align: center;"></span><span>收纳盒</span>';
-            item.addEventListener('click', () => {
-                togglePanel();
-            });
-            menu.append(item);
-        }
-    }
-
     function applyEnabled() {
         if (!hasDock) return;
-        S.els.shortcut.hidden = !S.settings.enabled;
+        shortcut.mount();
         if (S.settings.enabled) {
             applyAll();
             scanDeep(true);
@@ -1739,8 +1534,11 @@ if (!window.FloatingDock) {
         if (hasDragon) generationHooks(c.eventSource, ev);
         if (!hasDock) return;
         try {
-            if (ev.CHAT_CHANGED) c.eventSource.on(ev.CHAT_CHANGED, () => scheduleScan());
-            if (ev.APP_READY) c.eventSource.on(ev.APP_READY, () => { scanDeep(true); mountSettings(); });
+            if (ev.CHAT_CHANGED) c.eventSource.on(ev.CHAT_CHANGED, () => {
+                registry.apply();
+                scheduleScan();
+            });
+            if (ev.APP_READY) c.eventSource.on(ev.APP_READY, () => { scanDeep(true); shortcut.mount(); });
         } catch (e) { /* ignore */ }
     }
 
@@ -1759,18 +1557,18 @@ if (!window.FloatingDock) {
     function boot() {
         return waitForContext(20000).then(() => {
             loadSettings();
+            if (hasDock && localStorage.getItem('weuor-tavern-toolbox:drawer-paused') === 'yes')
+                S.settings.enabled = false;
             buildUI();
-            mountSettings();
             S.ready = true;
             if (hasDock) {
-                installShortcut();
+                shortcut.install();
                 if (window.ResizeObserver) new ResizeObserver(() => { if (S.els.panel.classList.contains('is-open')) positionPanel(); }).observe(S.els.panel);
-                S.els.shortcut.hidden = !S.settings.enabled;
                 startObserver();
                 scanDeep(true);
                 if (S.settings.enabled) applyAll();
                 S.timers.push(setInterval(() => { if (!document.hidden) tick(); }, 6000));
-                S.timers.push(setInterval(() => { if (!document.hidden && S.settings.autoDiscover) scanDeep(false); }, 45000));
+                S.timers.push(setInterval(() => { if (!document.hidden && shouldScan()) scanDeep(false); }, 45000));
             }
             hookEvents();
             if (hasDragon) installScenes();
@@ -1805,7 +1603,7 @@ if (!window.FloatingDock) {
             // 点空白处收起
             document.addEventListener('pointerdown', (e) => {
                 if (!S.els.panel || !S.els.panel.classList.contains('is-open')) return;
-        if (S.els.root.contains(e.target) || e.target.closest?.('#fd-panel, #fd-qr')) return;
+        if (S.els.root.contains(e.target) || e.target.closest?.('#fd-panel, #fd-qr, #fd-wand-item')) return;
                 if (e.target.closest?.("#weuor-dock, [aria-controls=weuor-dock]")) return;
                 if (S.picking) return;
                 closePanel();
@@ -1850,6 +1648,9 @@ if (!window.FloatingDock) {
 
     function rescan(force) { scanDeep(force !== false); }
 
+    const shortcut = createShortcut({S, el, togglePanel, positionPanel, save});
+    const registry = createRegistry({S, uid, save, renderPanel, removeItem, adopt, adoptMany, scanDeep,
+        applyEnabled, shortcut, setPicking, closePanel, resolveTarget});
     const API = {
         version: VERSION,
         async showDragonSettings(host) {
@@ -1866,14 +1667,17 @@ if (!window.FloatingDock) {
             await API.ready;
             if (host.hidden) return;
             if (!S.ready) throw new Error('收纳盒尚未初始化');
-            mountSettings(host);
+            await API.layoutReady;
+            const button = el('button',{type:'button',class:'menu_button'},'管理收纳盒');
+            button.onclick = () => window.ButtonLayout.open();
+            host.replaceChildren(button);
         },
         closeSettings() {
             if (S.picking) setPicking(false);
         },
         async expand() {
             await API.ready;
-            if (!S.settings.enabled) API.toggle(true);
+            if (!S.settings.enabled) registry.enable(true);
 
             openPanel();
         },
@@ -1924,9 +1728,7 @@ if (!window.FloatingDock) {
         },
         toggle(force) {
             if (typeof force === 'boolean') {
-                S.settings.enabled = force;
-                save();
-                applyEnabled();
+                registry.enable(force);
             } else {
 
                 togglePanel();
@@ -1957,6 +1759,13 @@ if (!window.FloatingDock) {
     /* ============================ 启动 ============================ */
 
     API.ready = boot();
+    API.layoutReady = hasDock ? API.ready.then(async () => {
+        const {module,error} = await layoutModule;
+        if (error) throw error;
+        module.installLayout(registry);
+        registry.syncBalls(S.discovered);
+    }) : Promise.resolve();
+    API.layoutReady.catch(error => console.error('[收纳盒] 排版组件启动失败', error));
 })();
 }
 

@@ -1,6 +1,6 @@
-import { modules, scheduleOpening, createButtonObserver } from './core/runtime.js';
-import { profiles } from './core/profiles.js';
-import { mountCenter } from './core/center.js';
+import { modules, scheduleOpening, createButtonObserver } from './core/runtime.js?v=0.2.0-beta.3';
+import { profiles } from './core/profiles.js?v=0.2.0-beta.3';
+import { mountCenter } from './core/center.js?v=0.2.0-beta.3';
 
 function start() {
     if (window.__weuorToolboxStarted) return;
@@ -11,7 +11,7 @@ function start() {
     panel.className = 'inline-drawer';
     panel.innerHTML = `
         <div class="inline-drawer-toggle inline-drawer-header">
-            <b>酒馆工具箱 · 0.2.0 Beta</b>
+            <b>酒馆工具箱 · 0.2.0 Beta 3</b>
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">
@@ -19,9 +19,6 @@ function start() {
             <small>开关刷新后生效，请勿同时启用对应独立插件或脚本。</small>
             <div id="weuor-helper" hidden></div>
         </div>`;
-    const stats = document.createElement('details');
-    stats.innerHTML = '<summary>性能统计（本次页面）</summary><div></div><button type="button" class="menu_button">刷新统计</button>';
-    panel.querySelector('.inline-drawer-content').append(stats);
     const samples = new Map();
     window.__weuorStats = {
         record(label, start) {
@@ -31,15 +28,6 @@ function start() {
             samples.set(label, row);
         },
     };
-    const refresh = () => {
-        stats.querySelector('div').replaceChildren(...Array.from(samples, ([label, row]) => {
-            const line = document.createElement('div');
-            line.textContent = label + ' · ' + row.count + ' 次 · 累计 ' + row.total.toFixed(1) + ' ms';
-            return line;
-        }));
-    };
-    stats.ontoggle = () => { if (stats.open) refresh(); };
-    stats.querySelector('button').onclick = refresh;
     const content = panel.querySelector('.weuor-controls');
     const helperPanel = panel.querySelector('#weuor-helper');
     const config = profiles(modules.map(([id]) => id));
@@ -49,9 +37,9 @@ function start() {
     for (const [id, name, action, open] of modules) {
         const dragon = id === 'dragon';
         const dock = dragon || id === 'floating-dock';
-        const helper = dock ? document.createElement('div') : helperPanel;
-        if (dock) {
-            helper.id = dragon ? 'weuor-dragon' : 'weuor-dock';
+        const helper = dragon ? document.createElement('div') : helperPanel;
+        if (dragon) {
+            helper.id = 'weuor-dragon';
             helper.hidden = true;
             helper.style.gridColumn = '1 / -1';
         }
@@ -77,7 +65,6 @@ function start() {
             const pending = input.checked !== enabled;
             if (!open && pending && !helper.hidden) {
                 helper.hidden = true;
-                if (dock && !dragon) window.FloatingDock?.closeSettings?.();
                 button.setAttribute('aria-expanded', 'false');
             }
             button.disabled = pending || !ready;
@@ -98,11 +85,9 @@ function start() {
                 helper.hidden = !helper.hidden;
                 button.setAttribute('aria-expanded', String(!helper.hidden));
                 update();
-                if (dock) {
+                if (dragon) {
                     try {
-                        if (helper.hidden) { if (!dragon) window.FloatingDock.closeSettings(); }
-                        else if (dragon) await window.FloatingDock.showDragonSettings(helper);
-                        else await window.FloatingDock.showSettings(helper);
+                        if (!helper.hidden) await window.FloatingDock.showDragonSettings(helper);
                     } catch (error) {
                         console.error('[酒馆工具箱] 设置', name, error);
                         center.report(name, '设置', error);
@@ -125,14 +110,14 @@ function start() {
         rows.set(id, {input, enabled, helper, button, update});
         label.append(input, name);
         content.append(label, button);
-        if (dock) content.append(helper);
+        if (dragon) content.append(helper);
         if (!input.checked) continue;
 
         const load = () => {
-            if (id === 'button-layout' || id === 'tavern-optimize-helper') {
+            if (id === 'floating-dock' || id === 'tavern-optimize-helper') {
                 const css = document.createElement('link');
                 css.rel = 'stylesheet';
-                css.href = new URL('./' + id + '/style.css', import.meta.url).href;
+                css.href = new URL('./' + (dock ? 'button-layout' : id) + '/style.css?v=0.2.0-beta.3', import.meta.url).href;
                 document.head.append(css);
             }
             if (dock && window.__weuorFeatures.dragon) {
@@ -141,8 +126,9 @@ function start() {
             }
             const startTime = performance.now();
             const path = dock ? './floating-dock/index.js' : id === 'preset-stitcher' ? './preset-stitcher/entry.js' : './' + id + '/index.js';
-            import(dock || id === 'button-layout' ? path + '?v=0.2.0-beta.1' : path).then(async module => {
+            import(dock ? path + '?v=0.2.0-beta.3' : path).then(async module => {
                 if (dock) await window.FloatingDock.ready;
+                if (id === 'floating-dock') await window.FloatingDock.layoutReady;
                 window.__weuorStats.record(name + '入口加载', startTime);
                 showSettings = module.showSettings;
                 ready = true;

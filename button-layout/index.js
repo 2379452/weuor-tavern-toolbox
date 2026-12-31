@@ -1,22 +1,13 @@
-/**
- * 按钮排版台 · Button Layout Bench v1.3.3
- *
- * 入口在「魔术棒 / 扩展菜单」里。管三样东西：
- *   1) 快捷回复栏 (#qr--bar)  —— 分行、排序、收纳隐藏、悬停显示
- *   2) 魔杖菜单   (#extensionsMenu) —— 分行、排序、收纳隐藏
- *   3) 悬浮球     —— 自动发现页面上固定悬浮的小球/小窗，逐个收纳或放回
- *
- * 原则：只移动节点、只加一个 class，不改任何扩展的逻辑；容器被重建后自动按规则重放。
- * 收纳只针对选中的那部分，没选中的按钮/悬浮球原样保留。
- * 依赖：无。
- */
-(function () {
-  'use strict';
+import { ownKey } from '../floating-dock/shortcut.js';
+// Layout editor and compatibility API. The dock owns discovery and the mixed drawer.
+export function installLayout(dock) {
+  if (window.ButtonLayout?.integrated) return;
 
   const EXT_ID = 'button-layout';
-  const VERSION = '1.3.3';
+  const VERSION = '0.2.0-beta.3';
   const LS_KEY = 'button-layout:config';
   const MENU_ENTRY_ID = 'bl-ext-menu-item';
+  const layoutKey = 'weuor-tavern-toolbox:button-layout';
   const HIDDEN_CLS = 'bl-hidden';
   const BALL_HIDDEN_CLS = 'bl-ball-hidden';
   const QR_HOVER_CLASS = 'bl-qr-hover-show';
@@ -64,9 +55,10 @@
   };
 
   const TABS = [
-    { id: 'qr', label: '快捷回复栏' },
+    { id: 'qr', label: '快捷回复' },
     { id: 'menu', label: '魔杖菜单' },
     { id: 'balls', label: '悬浮球' },
+    { id: 'drawer', label: '我的抽屉' },
   ];
 
   /* ============================== 指纹 ============================== */
@@ -126,6 +118,7 @@
 
   function store() {
     const ctx = getCtx();
+    if (ctx?.extensionSettings) return ctx.extensionSettings;
     if (ctx?.extension_settings) return ctx.extension_settings;
     if (window.extension_settings) return window.extension_settings;
     window.__BL_LOCAL__ = window.__BL_LOCAL__ || {};
@@ -174,15 +167,15 @@
         const src = saved.containers?.[id];
         if (!src) continue;
         base.containers[id].rows = sanitizeRows(src.rows);
-        base.containers[id].hidden = stringList(src.hidden);
+        base.containers[id].hidden = stringList(src.hidden).filter(k => !ownKey(k));
       }
-      if (saved.balls) base.balls.hidden = stringList(saved.balls.hidden);
+      if (saved.balls) base.balls.hidden = stringList(saved.balls.hidden).filter(k => !ownKey(k));
       base.qrHoverShow = saved.qrHoverShow === true;
       base.qrHeightEnabled = saved.qrHeightEnabled === true;
       base.qrHeight = qrHeightValue(saved.qrHeight);
       base.qrHeightAuto = saved.qrHeightAuto === true;
       if (base.qrHeightAuto) base.qrHeightEnabled = false;
-      if (saved.panel?.tab === 'menu' || saved.panel?.tab === 'qr' || saved.panel?.tab === 'balls') {
+      if (saved.panel?.tab === 'menu' || saved.panel?.tab === 'qr' || saved.panel?.tab === 'balls' || saved.panel?.tab === 'drawer') {
         base.panel.tab = saved.panel.tab;
       }
     }
@@ -249,7 +242,7 @@
     const seen = new Set();
     const items = [];
     for (const el of target.items(root)) {
-      if (!(el instanceof HTMLElement) || seen.has(el)) continue;
+      if (!(el instanceof HTMLElement) || seen.has(el) || el.id === "fd-wand-item" || el.id === MENU_ENTRY_ID) continue;
       seen.add(el);
       items.push(el);
     }
@@ -283,9 +276,61 @@
 
   /* ============================== 渲染 ============================== */
 
-  function applyHidden(items, hidden, cls) {
-    const set = new Set(hidden || []);
-    for (const el of items) el.classList.toggle(cls, set.has(keyOf(el)));
+  function resolve(source, key) {
+    if (!Object.hasOwn(TARGETS,source)) return null;
+    const target = TARGETS[source];
+    if (!target || ownKey(key)) return null;
+    const matches = (collect(target)?.items || []).filter(el => keyOf(el) === key);
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  function setPlacement(source, key, mode) {
+    if (!Object.hasOwn(TARGETS,source) || ownKey(key)) return false;
+    const conf = cfg.containers[source];
+    const old = dock.matching(source,key);
+    if (mode === 'drawer') {
+      const node = resolve(source,key);
+      if (!node || !dock.enabled) return false;
+      if (!old && !dock.place(source,key,textOf(node) || labelOf(key))) return false;
+    } else if (mode === 'original' || mode === 'hidden') {
+      if (old) dock.removeItem(old);
+    } else return false;
+    conf.hidden = conf.hidden.filter(k => k !== key);
+    if (mode === 'hidden') conf.hidden.push(key);
+    commit();
+    return true;
+  }
+
+  function placement(source, key) {
+    if (ownKey(key)) return h('span','bl-check','抽屉入口');
+    const select = h('select','bl-placement');
+    select.setAttribute('aria-label', labelOf(key)+' 显示位置');
+    const current = dock.matching(source,key) ? 'drawer' :
+      cfg.containers[source].hidden.includes(key) ? 'hidden' : 'original';
+    for (const [value,label] of [['original','原位显示'],['drawer','移入抽屉'],['hidden','仅隐藏']]) {
+      const option = h('option','',value === 'drawer' && current === value ? '抽屉中' : label);
+      option.value = value;
+      option.disabled = value === 'drawer' && (!dock.enabled || !uniqueKeys.has(key));
+      select.append(option);
+    }
+    select.value = current;
+    select.addEventListener('change', () => {
+      if (!setPlacement(source,key,select.value)) {
+        select.value = current;
+        toast('请启用抽屉，并检查按钮是否存在或重名');
+      }
+    });
+    return select;
+  }
+
+  let uniqueKeys = new Set();
+  function counts(items) {
+    const result = new Map();
+    for (const el of items) {
+      const key = keyOf(el);
+      result.set(key, (result.get(key) || 0) + 1);
+    }
+    return result;
   }
 
   function applyQrOrder(root, items, conf) {
@@ -333,82 +378,18 @@
     if (!got) return;
     const { root, items } = got;
     const conf = cfg.containers[target.id];
-    applyHidden(items, conf.hidden, HIDDEN_CLS);
-    if (target.id === 'qr') applyQrOrder(root, items, conf);
+    const hidden = new Set(cfg.enabled ? conf.hidden : []);
+    const moved = new Set(dock.enabled ? dock.items.filter(i => i.source === target.id).map(i => i.key) : []);
+    const frequency = moved.size ? counts(items) : null;
+    for (const el of items) {
+      const key = keyOf(el);
+      el.classList.toggle(HIDDEN_CLS, !ownKey(key) &&
+        (hidden.has(key) || (moved.has(key) && frequency.get(key) === 1)));
+    }
+    if (target.id === 'qr') applyQrOrder(root, items, cfg.enabled ? conf : {rows:[]});
   }
 
   /* ============================== 悬浮球 ============================== */
-
-  const BALL_EXCLUDE_SEL = [
-    '#fd-root', '#fd-panel',
-    '#bl-panel',
-    '.bl-panel',
-    '#chat',
-    '#send_form',
-    '#form_sheld',
-    '#top-bar',
-    '#top-settings-holder',
-    '#extensionsMenu',
-    '#qr--bar',
-    '#character_popup',
-    '#dialogue_popup',
-    '#right-nav-panel',
-    '#left-nav-panel',
-    '#user-settings-block',
-    '#extensions_settings',
-    '#extensions_settings2',
-    '#world_popup',
-    '#options',
-    '.drawer-content',
-    '.mes',
-    '.bl-toast',
-    '.toast',
-    '.toast-container',
-  ].join(',');
-
-  function isExcluded(node) {
-    try {
-      return Boolean(node.closest(BALL_EXCLUDE_SEL));
-    } catch {
-      return false;
-    }
-  }
-
-  function isFloating(node) {
-    if (!node || !node.isConnected) return false;
-    if (node.closest('#bl-panel')) return false;
-    let cs;
-    try {
-      cs = getComputedStyle(node);
-    } catch {
-      return false;
-    }
-    if (!cs) return false;
-    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
-    if (parseFloat(cs.opacity || '1') < 0.05) return false;
-    const pos = cs.position;
-    if (pos !== 'fixed' && !(pos === 'absolute' && node.closest('#movingDivs'))) return false;
-    const rect = node.getBoundingClientRect();
-    if (rect.width < 18 || rect.height < 18) return false;
-    if (rect.width > 150 || rect.height > 150) return false;
-    if (rect.bottom <= 4 || rect.right <= 4) return false;
-    if (rect.top >= window.innerHeight - 4 || rect.left >= window.innerWidth - 4) return false;
-    const z = parseInt(cs.zIndex, 10);
-    if (Number.isFinite(z) && z < 10) return false;
-    return true;
-  }
-
-  function walkBalls(root, depth, out, seen) {
-    if (!root || root.nodeType !== 1 || depth > 4 || seen.has(root)) return;
-    seen.add(root);
-    if (isExcluded(root)) return;
-    if (isFloating(root)) {
-      out.push(root);
-      return;
-    }
-    if (root.children.length > 60) return;
-    for (const child of Array.from(root.children)) walkBalls(child, depth + 1, out, seen);
-  }
 
   function ballKey(el) {
     if (el.id) return 'id:' + el.id;
@@ -417,7 +398,7 @@
     const tag = el.tagName.toLowerCase();
     const cls = String(el.className || '')
       .split(/\s+/)
-      .filter(Boolean)
+      .filter(c => c && c !== BALL_HIDDEN_CLS && c !== 'fd-adopted')
       .slice(0, 3)
       .join('.');
     return 'ball:' + tag + (cls ? '.' + cls : '') + (title ? '|' + title : '') + (text ? '|' + text : '');
@@ -433,35 +414,19 @@
     return cls ? '.' + cls : el.tagName.toLowerCase();
   }
 
+  function syncBalls(candidates) {
+    ballCache = candidates.map(d => ({key:ballKey(d.host), label:d.label || ballLabel(d.host),
+      el:d.host, candidate:d}));
+    applyBalls();
+  }
+
   function scanBalls() {
-    const found = [];
-    const seen = new Set();
-    if (document.body) {
-      for (const child of Array.from(document.body.children)) {
-        const tag = child.tagName;
-        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' || tag === 'NOSCRIPT') continue;
-        walkBalls(child, 0, found, seen);
-      }
-    }
-    const moving = document.getElementById('movingDivs');
-    if (moving) {
-      for (const child of Array.from(moving.children)) walkBalls(child, 0, found, seen);
-    }
-    const list = [];
-    const keys = new Set();
-    for (const el of found) {
-      const key = ballKey(el);
-      if (keys.has(key)) continue;
-      keys.add(key);
-      list.push({ el, key, label: ballLabel(el) });
-      if (list.length >= 24) break;
-    }
-    ballCache = list;
-    return list;
+    const adopted = new Set(dock.items.map(item => item.selector));
+    return ballCache.filter(b => b.el.isConnected && !adopted.has(b.candidate.selector));
   }
 
   function applyBalls() {
-    const hidden = new Set(cfg.balls.hidden);
+    const hidden = new Set(cfg.enabled ? cfg.balls.hidden.filter(k => !ownKey(k)) : []);
     // No saved rules to replay: the panel and explicit scan still discover on demand.
     if (hidden.size === 0) {
       for (const el of ballEls.values()) {
@@ -471,7 +436,7 @@
       return;
     }
     const list = scanBalls();
-    for (const ball of list) ballEls.set(ball.key, ball.el);
+    for (const ball of list) if (hidden.has(ball.key)) ballEls.set(ball.key, ball.el);
     for (const ball of list) ball.el.classList.toggle(BALL_HIDDEN_CLS, hidden.has(ball.key));
 
     // 已经被藏起来的元素会被 isFloating 跳过，只能靠记住的元素把它放回来
@@ -481,7 +446,7 @@
         continue;
       }
       if (hidden.has(key)) el.classList.add(BALL_HIDDEN_CLS);
-      else el.classList.remove(BALL_HIDDEN_CLS);
+      else { el.classList.remove(BALL_HIDDEN_CLS); ballEls.delete(key); }
     }
     return { total: new Set([...list.map((b) => b.key), ...cfg.balls.hidden]).size, hidden: cfg.balls.hidden.length };
   }
@@ -521,7 +486,7 @@
     save();
     applyAll();
     renderPanel();
-    toast('已收纳 ' + cfg.balls.hidden.length + ' 个悬浮球');
+    toast('已隐藏 ' + cfg.balls.hidden.length + ' 个悬浮球');
   }
 
   function restoreAllBalls() {
@@ -550,7 +515,7 @@
   function applyAll(areas = null) {
     if (!cfg) return;
     applyQrHoverShow();
-    if (!cfg.enabled || applying) return;
+    if (applying) return;
     const started = performance.now();
     applying = true;
     try {
@@ -665,14 +630,6 @@
     commit();
   }
 
-  function toggleHidden(key) {
-    const conf = cfg.containers[activeTab];
-    const i = conf.hidden.indexOf(key);
-    if (i >= 0) conf.hidden.splice(i, 1);
-    else conf.hidden.push(key);
-    commit();
-  }
-
   function dropKey(key, r, c) {
     const conf = cfg.containers[activeTab];
     conf.rows[r].splice(c, 1);
@@ -696,16 +653,6 @@
     cfg.containers[activeTab].hidden = [];
     commit();
     toast('已还原「' + TARGETS[activeTab].label + '」');
-  }
-
-  function resetAll() {
-    for (const id of Object.keys(cfg.containers)) {
-      cfg.containers[id].rows = [];
-      cfg.containers[id].hidden = [];
-    }
-    cfg.balls.hidden = [];
-    commit();
-    toast('已还原全部');
   }
 
   /* ============================== 面板 ============================== */
@@ -750,7 +697,7 @@
     panel.hidden = true;
 
     const head = h('header', 'bl-head');
-    head.append(h('span', 'bl-title', '🎛 按钮排版台'), h('span', 'bl-ver', 'v' + VERSION));
+    head.append(h('span', 'bl-title', '收纳盒'));
     const close = h('button', 'bl-icon-btn', '✕');
     close.type = 'button';
     close.title = '关闭';
@@ -806,10 +753,44 @@
       bar.append(b);
       return b;
     };
+    if (activeTab === 'drawer') {
+      const location = h('label','bl-slot','收纳盒入口');
+      const select = h('select','bl-placement');
+      select.setAttribute('aria-label','收纳盒入口');
+      for (const [value,label] of [['qr','快捷回复栏'],['menu','魔杖菜单']]) {
+        const option = h('option','',label);
+        option.value = value;
+        select.append(option);
+      }
+      select.value = dock.option('shortcut');
+      select.addEventListener('change', () => {
+        dock.shortcut.setSlot(select.value);
+        renderPanel();
+      });
+      location.append(select);
+      bar.append(location);
+      const toggle = (name, value, fn) => {
+        const button = h('button','bl-btn',name + (value ? ' · 开' : ' · 关'));
+        button.type = 'button';
+        button.setAttribute('aria-pressed',String(value));
+        button.onclick = () => { fn(!value); renderPanel(); };
+        bar.append(button);
+      };
+      toggle('快捷抽屉',dock.enabled, v => dock.enable(v));
+      toggle('自动发现',dock.option('autoDiscover'), v => dock.setOption('autoDiscover',v));
+      toggle('唤醒后收起',dock.option('autoCollapse'), v => dock.setOption('autoCollapse',v));
+      return;
+    }
+    if (!cfg.enabled) {
+      add('resume-layout','启用原排版规则','恢复旧版排序和隐藏设置');
+      return;
+    }
     if (activeTab === 'balls') {
-      add('scan-balls', '↻ 扫描', '重新扫描页面上的悬浮球');
-      add('hide-all-balls', '🙈 全部收纳', '把扫到的悬浮球都收纳起来');
-      add('restore-all-balls', '👁 全部放回', '清空收纳记录');
+      add('scan-balls', '重新扫描');
+      add('pick-ball','点选收纳').disabled = !dock.enabled;
+      add('adopt-all','可见项移入抽屉').disabled = !dock.enabled;
+      add('hide-all-balls', '全部隐藏');
+      add('restore-all-balls', '取消隐藏');
       return;
     }
     if (activeTab === 'menu') {
@@ -828,8 +809,17 @@
       tab.classList.toggle('is-active', tab.dataset.blTab === activeTab);
     }
     renderToolbar();
+    if (!cfg.enabled && activeTab !== 'drawer') {
+      panel.querySelector('.bl-options').hidden = true;
+      listEl.replaceChildren(h('p','bl-empty','旧版排版台已停用。启用后将恢复之前的分行、排序与隐藏规则。'));
+      renderFooter();
+      return;
+    }
     renderOptions();
-    if (activeTab === 'balls') renderBalls();
+    if (TARGETS[activeTab]) uniqueKeys = new Set([...counts(collect(TARGETS[activeTab])?.items || [])]
+      .filter(([,n]) => n === 1).map(([key]) => key));
+    if (activeTab === 'drawer') renderDrawer();
+    else if (activeTab === 'balls') renderBalls();
     else if (TARGETS[activeTab]?.layout) renderRowsList();
     else renderFlatList(activeTab);
     renderFooter();
@@ -929,7 +919,7 @@
 
     const box = h('div', 'bl-rowbox');
     const head = h('div', 'bl-rowhead');
-    head.append(h('span', 'bl-rowtag', '条目 ' + entries.length + ' 个'), h('span', 'bl-rowcount', '收纳 ' + conf.hidden.length));
+    head.append(h('span', 'bl-rowtag', '条目 ' + entries.length + ' 个'), h('span', 'bl-rowcount', '隐藏 ' + conf.hidden.length));
     box.append(head);
 
     for (const el of entries) {
@@ -938,15 +928,7 @@
       const item = h('div', 'bl-item' + (hidden ? ' is-hidden' : ''));
       item.append(h('span', 'bl-item-label', textOf(el) || labelOf(key)));
       const ops = h('div', 'bl-ops');
-      const wrap = h('label', 'bl-check');
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.checked = !hidden;
-      cb.dataset.blAct = 'toggle-hidden';
-      cb.dataset.blKey = key;
-      cb.title = '勾选=保留；取消=收纳';
-      wrap.append(cb, h('span', '', '保留'));
-      ops.append(wrap);
+      ops.append(placement(id,key));
       item.append(ops);
       box.append(item);
     }
@@ -980,17 +962,7 @@
         item.append(h('span', 'bl-item-label', info ? info.text : labelOf(key) + '（未找到）'));
 
         const ops = h('div', 'bl-ops');
-        if (info) {
-          const box1 = h('label', 'bl-check');
-          const cb = document.createElement('input');
-          cb.type = 'checkbox';
-          cb.checked = !hidden;
-          cb.dataset.blAct = 'toggle-hidden';
-          cb.dataset.blKey = key;
-          cb.title = '勾选=保留在页面上；取消=收纳';
-          box1.append(cb, h('span', '', '保留'));
-          ops.append(box1);
-        }
+        if (info) ops.append(placement(id,key));
         ops.append(
           opButton('up', '↑', '上移', { blR: String(r), blC: String(c), blKey: key }),
           opButton('down', '↓', '下移', { blR: String(r), blC: String(c), blKey: key }),
@@ -1026,7 +998,7 @@
     const box = h('div', 'bl-rowbox');
     const head = h('div', 'bl-rowhead');
     const hiddenCount = balls.filter((b) => b.hidden).length;
-    head.append(h('span', 'bl-rowtag', '悬浮球 ' + balls.length + ' 个'), h('span', 'bl-rowcount', '收纳 ' + hiddenCount));
+    head.append(h('span', 'bl-rowtag', '悬浮球 ' + balls.length + ' 个'), h('span', 'bl-rowcount', '隐藏 ' + hiddenCount));
     box.append(head);
 
     for (const ball of balls) {
@@ -1036,15 +1008,13 @@
       if (ball.ghost) {
         ops.append(opButton('forget-ball', '✕', '元素已不在页面上，从收纳记录里去掉', { blKey: ball.key }));
       } else {
-        const wrap = h('label', 'bl-check');
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = !ball.hidden;
-        cb.dataset.blAct = 'toggle-ball';
-        cb.dataset.blKey = ball.key;
-        cb.title = '勾选=保留；取消=收纳';
-        wrap.append(cb, h('span', '', '保留'));
-        ops.append(wrap);
+        const hide = opButton('toggle-visibility',ball.hidden ? '放回' : '隐藏','仅隐藏',{blKey:ball.key});
+        hide.classList.add('bl-op-wide');
+        const move = h('button','bl-btn','移入抽屉');
+        move.type = 'button';
+        move.disabled = !dock.enabled || !ball.candidate;
+        move.onclick = () => moveBall(ball);
+        ops.append(hide,move);
       }
       item.append(ops);
       box.append(item);
@@ -1052,35 +1022,58 @@
     listEl.append(box);
   }
 
-  function renderFooter() {
-    if (!panel) return;
-    const foot = panel.querySelector('.bl-foot');
-    if (!foot) return;
-    foot.replaceChildren();
-    if (activeTab === 'balls') {
-      foot.append(
-        h('span', 'bl-hint', '勾掉哪个就收纳哪个；收纳用 visibility 隐藏，不会让悬浮球的面板错位。'),
-        h('span', 'bl-stat', '收纳 ' + cfg.balls.hidden.length + ' 个'),
-      );
-    } else {
-      const got = collect(TARGETS[activeTab]);
-      const conf = cfg.containers[activeTab];
-      const hidden = got?.items.filter(el => conf.hidden.includes(keyOf(el))).length ?? 0;
-      foot.append(
-        h('span', 'bl-hint', TARGETS[activeTab].hint),
-        h('span', 'bl-stat', (got?.items.length ?? 0) + ' 个按钮 · 收纳 ' + hidden + ' 个'),
-      );
+  function moveBall(ball) {
+    if (!ball.candidate || !ball.el.isConnected || !dock.enabled) return;
+    const wasHidden = cfg.balls.hidden.includes(ball.key);
+    if (wasHidden) {
+      cfg.balls.hidden = cfg.balls.hidden.filter(k => k !== ball.key);
+      applyBalls();
     }
-    const saveBtn = h('button', 'bl-btn', '💾 保存');
-    saveBtn.type = 'button';
-    saveBtn.dataset.blAct = 'save';
-    saveBtn.title = '把当前规则存到本设备（改动本来就会自动存，这里是手动兜底）';
-    foot.append(saveBtn);
+    if (!dock.adopt(ball.candidate) && wasHidden) cfg.balls.hidden.push(ball.key);
+    commit();
+  }
 
-    const resetAllBtn = h('button', 'bl-btn bl-btn-danger', '全部还原');
-    resetAllBtn.type = 'button';
-    resetAllBtn.dataset.blAct = 'reset-all';
-    foot.append(resetAllBtn);
+  function renderDrawer() {
+    listEl.replaceChildren();
+    const all = dock.items;
+    if (!all.length) listEl.append(h('p','bl-empty','可从前三栏将按钮移入抽屉。'));
+    all.forEach((entry,index) => {
+      const row = h('div','bl-item');
+      const icon = h('button','bl-btn',entry.icon === '✦' ? entry.label.slice(0,1) : entry.icon);
+      icon.type = 'button';
+      icon.title = '修改图标';
+      icon.onclick = () => {
+        const next = window.prompt('设置图标',entry.icon);
+        if (next !== null) { entry.icon = next.trim() || '✦'; dock.changed(); renderPanel(); }
+      };
+      const source = TARGETS[entry.source]?.label || '悬浮球';
+      row.append(icon,h('span','bl-item-label',entry.label+' · '+source));
+      const ops = h('div','bl-ops');
+      for (const [label,step] of [['↑',-1],['↓',1],['放回',0]]) {
+        const btn = h('button','bl-btn',label);
+        btn.type = 'button';
+        btn.disabled = index+step < 0 || index+step >= all.length;
+        btn.onclick = () => {
+          if (step) dock.move(entry,step);
+          else if (entry.source) setPlacement(entry.source,entry.key,'original');
+          else { dock.removeItem(entry); dock.scan(); }
+          renderPanel();
+        };
+        ops.append(btn);
+      }
+      row.append(ops);
+      listEl.append(row);
+    });
+  }
+
+  function renderFooter() {
+    const foot = panel.querySelector('.bl-foot');
+    foot.replaceChildren();
+    const hint = activeTab === 'drawer' ? '首选入口未加载时自动借用另一处。关闭抽屉后，入口仍可打开管理。' :
+      !cfg.enabled ? '旧排版规则已暂停。' :
+      !dock.enabled ? '请在「我的抽屉」启用快捷抽屉。' :
+      activeTab === 'balls' ? '隐藏不会添加抽屉入口。' : '重名且无法区分的按钮不能移入抽屉。';
+    foot.append(h('span','bl-hint',hint),h('span','bl-stat','抽屉 '+dock.items.length+' 项'));
   }
 
   function onPanelClick(ev) {
@@ -1089,15 +1082,12 @@
       activeTab = tab.dataset.blTab;
       cfg.panel.tab = activeTab;
       save();
-      if (activeTab !== 'balls') ensureRows(activeTab);
+      if (cfg.enabled && TARGETS[activeTab]) ensureRows(activeTab);
+      if (activeTab === 'balls') dock.scan();
       renderPanel();
       return;
     }
 
-    if (ev.target.matches('input[data-bl-act="toggle-hidden"]')) {
-      toggleHidden(ev.target.dataset.blKey);
-      return;
-    }
     if (ev.target.matches('input[data-bl-act="toggle-qr-hover"]')) {
       cfg.qrHoverShow = ev.target.checked;
       save();
@@ -1121,11 +1111,6 @@
       syncOptionControls();
       return;
     }
-    if (ev.target.matches('input[data-bl-act="toggle-ball"]')) {
-      toggleBall(ev.target.dataset.blKey);
-      return;
-    }
-
     const btn = ev.target.closest('[data-bl-act]');
     if (!btn) return;
     const act = btn.dataset.blAct;
@@ -1137,13 +1122,20 @@
     }
     if (act === 'merge') return mergeAll();
     if (act === 'reset') return resetCurrent();
-    if (act === 'reset-all') return resetAll();
-    if (act === 'save') {
-      save();
-      toast('已保存到本设备');
+    if (act === 'resume-layout') {
+      localStorage.setItem(layoutKey,'on');
+      cfg.enabled = true;
+      commit();
       return;
     }
+    if (act === 'toggle-visibility') return toggleBall(btn.dataset.blKey);
+    if (act === 'pick-ball') { togglePanel(false); return dock.pick(); }
+    if (act === 'adopt-all') {
+      const candidates = listBalls().filter(b => b.candidate && !b.hidden).map(b => b.candidate);
+      return toast('已移入抽屉 '+dock.adoptMany(candidates)+' 项');
+    }
     if (act === 'scan-balls') {
+      dock.scan();
       renderPanel();
       return toast('扫到 ' + ballCache.length + ' 个悬浮球');
     }
@@ -1163,7 +1155,6 @@
     if (act === 'up') moveItem(r, c, -1);
     else if (act === 'down') moveItem(r, c, 1);
     else if (act === 'break') toggleBreak(r, c);
-    else if (act === 'hide') toggleHidden(key);
     else if (act === 'drop') dropKey(key, r, c);
   }
 
@@ -1185,7 +1176,8 @@
     if (next) {
       closeExtensionMenu();
       activeTab = TABS.some((t) => t.id === cfg.panel.tab) ? cfg.panel.tab : 'qr';
-      if (activeTab !== 'balls') ensureRows(activeTab);
+      if (cfg.enabled && TARGETS[activeTab]) ensureRows(activeTab);
+      if (activeTab === 'balls') dock.scan();
       renderPanel();
     }
   }
@@ -1193,23 +1185,7 @@
   /* ============================== 入口 ============================== */
 
   function ensureMenuEntry() {
-    const menu = document.querySelector('#extensionsMenu');
-    if (!menu) return false;
-    if (document.getElementById(MENU_ENTRY_ID)) return true;
-    const item = document.createElement('a');
-    item.id = MENU_ENTRY_ID;
-    item.className = 'list-group-item';
-    item.href = 'javascript:void(0)';
-    item.style.cssText = 'display:flex;align-items:center;gap:8px;cursor:pointer;';
-    item.innerHTML = '<span style="font-size:15px;line-height:1;">🎛</span><span>按钮排版</span>';
-    item.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      closeExtensionMenu();
-      togglePanel(true);
-    });
-    menu.append(item);
-    return true;
+    dock.shortcut.mount();
   }
 
   /* ============================== 观察器 ============================== */
@@ -1238,7 +1214,7 @@
     setInterval(() => {
       if (document.hidden) return;
       ensureMenuEntry();
-      if (cfg && cfg.enabled) applyAll();
+      if (cfg && (cfg.enabled || dock.enabled)) applyAll();
     }, 15000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
@@ -1252,6 +1228,19 @@
 
   function boot() {
     cfg = loadCfg();
+    if (localStorage.getItem(layoutKey) === 'off') cfg.enabled = false;
+    dock.attach({
+      resolve, syncBalls, apply:applyAll, refresh:renderPanel,
+      hasHiddenBalls: () => cfg.enabled && cfg.balls.hidden.length > 0,
+      claim(node,origin) {
+        const key = ballCache.find(b => b.candidate.el === node || b.el === origin)?.key;
+        if (key && cfg.balls.hidden.includes(key)) {
+          cfg.balls.hidden = cfg.balls.hidden.filter(k => k !== key);
+          applyBalls();
+          save();
+        }
+      }
+    });
     resolveStSave();
     activeTab = TABS.some((t) => t.id === cfg.panel.tab) ? cfg.panel.tab : 'qr';
     ensureMenuEntry();
@@ -1262,7 +1251,12 @@
 
   window.ButtonLayout = {
     version: VERSION,
-    open: () => togglePanel(true),
+    integrated:true,
+    open(tab) {
+      if (TABS.some(t => t.id === tab)) cfg.panel.tab = tab;
+      togglePanel(true);
+    },
+    setPlacement,
     close: () => togglePanel(false),
     apply: applyAll,
     save,
@@ -1291,9 +1285,11 @@
     },
     baseline: (id) => baselineRows(id),
     scanBalls() {
+      dock.scan();
       return scanBalls().map((b) => ({ key: b.key, label: b.label }));
     },
     hideBall(key) {
+      if (ownKey(key)) return;
       if (!cfg.balls.hidden.includes(key)) cfg.balls.hidden.push(key);
       save();
       applyAll();
@@ -1303,13 +1299,9 @@
       save();
       applyAll();
     },
-    hideAllBalls,
+    hideAllBalls() { dock.scan(); hideAllBalls(); },
     restoreAllBalls,
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot, { once: true });
-  } else {
-    boot();
-  }
-})();
+  boot();
+}

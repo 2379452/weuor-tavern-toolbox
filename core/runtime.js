@@ -1,8 +1,7 @@
 export const modules = [
     ['tavern-optimize-helper', '优化助手', '设置'],
     ['variable-quick-edit', '变量速改', '编辑', () => window.__VQE__.panel.open()],
-    ['button-layout', '按钮排版台', '排版', () => window.ButtonLayout.open()],
-    ['floating-dock', '收纳盒', '设置'],
+    ['floating-dock', '收纳盒', '管理', () => window.ButtonLayout.open('drawer')],
     ['dragon', '小龙娘', '设置'],
     ['preset-stitcher', '预设缝合台', '缝合', () => window.__PST_STITCHER_V1__.open()],
     ['destiny-opening', '命定开局生成器', '开局', () => window.DestinyOpening.open()],

@@ -20,7 +20,6 @@
 #weuor-toolbox .weuor-center button:disabled { opacity:.45; cursor:default; }
 #weuor-toolbox .wt-actions button { flex:1 1 42%; }
 #weuor-toolbox summary { cursor:pointer; padding:7px 0; }
-#weuor-toolbox .weuor-center :is(p,.wt-log,[role=status],.wt-changes) { font-size:.88em; line-height:1.55; overflow-wrap:anywhere; }
-#weuor-toolbox .wt-log { white-space:pre-line; max-height:10em; overflow:auto; }
+#weuor-toolbox .weuor-center :is(p,[role=status],.wt-changes) { font-size:.88em; line-height:1.55; overflow-wrap:anywhere; }
 #weuor-toolbox .weuor-center [hidden] {display:none!important}
 #weuor-toolbox .wt-changes { margin:8px 0; font-weight:bold; }

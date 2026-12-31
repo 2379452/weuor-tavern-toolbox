@@ -34,3 +34,20 @@ globalThis.fetch=async()=>{throw Error()}
 await voice.sayDragon('touch','morning','本地')
 assert.equal(spoken,'本地')
 console.log('PASS')
+for(const dock of [false,true]) for(const layout of [false,true]) {
+ map.clear()
+ const key=id=>'weuor-tavern-toolbox:'+id
+ map.set(key('floating-dock'),dock?'on':'off')
+ map.set(key('button-layout'),layout?'on':'off')
+ const cfg=profiles(modules.map(m=>m[0]))
+ assert.equal(cfg.enabled('dragon'),dock)
+ assert.equal(cfg.enabled('floating-dock'),dock||layout)
+ assert.equal(map.has(key('drawer-paused')),layout&&!dock)
+ const old=cfg.snapshot()
+ old.switches['floating-dock']=dock
+ old.switches['button-layout']=layout
+ cfg.apply(old)
+ assert.equal(cfg.enabled('floating-dock'),dock||layout)
+ assert.equal(Object.keys(cfg.snapshot().switches).length,6)
+}
+console.log('Legacy switch migration PASS')

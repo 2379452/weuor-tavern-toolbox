@@ -32,7 +32,11 @@ export function createStorage({ S, ctx, clamp, uid, bindApiItem, lines }) {
         const raw = store() || {};
         const s = Object.assign({}, DEFAULTS, raw);
         s.enabled = raw.enabled !== false;
-        s.items = Array.isArray(raw.items) ? raw.items.filter((i) => i && i.selector) : [];
+        s.shortcut = raw.shortcut === 'menu' ? 'menu' : 'qr';
+        s.items = Array.isArray(raw.items) ? raw.items.filter((i) => i &&
+            !['#fd-qr','#fd-wand-item'].includes(i.selector) &&
+            !(i.source && ['id:fd-qr','id:fd-wand-item'].includes(i.key)) &&
+            (i.selector || (['qr','menu'].includes(i.source) && typeof i.key === 'string' && i.key))) : [];
         s.ignored = Array.isArray(raw.ignored) ? raw.ignored.slice(0, 200) : [];
         s.size = clamp(Number(s.size) || 46, 34, 64);
         s.opacity = clamp(Number(s.opacity) || 1, 0.2, 1);
@@ -86,6 +90,7 @@ export function createStorage({ S, ctx, clamp, uid, bindApiItem, lines }) {
         const st = store();
         if (st) {
             st.enabled = S.settings.enabled;
+            st.shortcut = S.settings.shortcut;
             st.hidden = S.settings.hidden;
             st.side = S.settings.side;
             st.top = S.settings.top;
@@ -112,6 +117,7 @@ export function createStorage({ S, ctx, clamp, uid, bindApiItem, lines }) {
                 icon: it.icon,
                 kind: it.kind,
                 selector: it.selector,
+                ...(it.source ? {source:it.source,key:it.key} : {}),
                 hostSelector: it.hostSelector || '',
                 hidden: !!it.hidden,
                 builtin: !!it.builtin,

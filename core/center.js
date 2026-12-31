@@ -4,7 +4,7 @@ export function mountCenter(panel, config, rows) {
         <div class="wt-bar"><strong></strong><button type="button" data-api>台词 API</button></div>
         <div class="wt-changes" hidden><span></span><button type="button" data-undo>撤销更改</button></div>
         <details><summary>开关方案与备份</summary>
-            <p>仅保存七项开关。角色方案手动应用，刷新后影响本站所有角色。不会导出密钥、聊天或模块内部配置。</p>
+            <p>仅保存六项开关。角色方案手动应用，刷新后影响本站所有角色。不会导出密钥、聊天或模块内部配置。</p>
             <div class="wt-actions">
                 <button type="button" data-save>保存到当前角色</button>
                 <button type="button" data-apply>应用当前角色方案</button>
@@ -13,22 +13,13 @@ export function mountCenter(panel, config, rows) {
                 <input hidden type="file" accept=".json,application/json">
             </div>
         </details>
-        <details><summary>诊断与更新记录</summary>
-            <div class="wt-log" aria-live="polite"></div>
-            <p>0.2.0 测试版 · 新增控制中心、角色开关方案与对话测试，拆分龙娘模块。沿用 0.1.33 设置。</p>
-        </details>
         <div role="status"></div>`;
     const find = selector => host.querySelector(selector);
     const status = find('[role=status]');
-    const errors = [];
     function report(name, stage, error) {
-        const kind = ['TypeError','SyntaxError','ReferenceError'].includes(error?.name) ? error.name : '错误';
-        errors.unshift(new Date().toLocaleTimeString()+' · '+name+' · '+stage+' · '+kind);
-        errors.length = Math.min(errors.length, 20);
-        find('.wt-log').textContent = errors.join('\n');
-        status.textContent = name+' · '+stage+'失败，请查看诊断。';
+        console.error('[酒馆工具箱]', name, stage, error);
+        status.textContent = name+' · '+stage+'失败，请重试。';
     }
-    find('.wt-log').textContent = '本页暂无模块加载或打开错误';
     function update() {
         const list = [...rows.values()];
         const pending = list.filter(r => r.input.checked !== r.enabled).length;
