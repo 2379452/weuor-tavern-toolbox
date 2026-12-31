@@ -31,11 +31,12 @@ class E {
  prepend(el){this.children.unshift(el)}
  getBoundingClientRect(){return {left:0,top:0,width:50,height:50,right:50,bottom:50}}
 }
+const viewportEvents=new Map(), frames=[]
 const docListeners=new Map();
 const map=new Map(),host=new E(),c={extensionSettings:{},characterId:0,characters:[{avatar:'A.png'}]}
 Object.assign(globalThis,{window:globalThis,HTMLElement:E,Element:E,Node:E,Image:E,innerWidth:360,innerHeight:740,
  document:{createElement:tag=>Object.assign(new E(),{tag}),createTextNode:x=>x,head:new E(),body:new E(),documentElement:new E(),getElementById:()=>null,querySelector:s=>s.startsWith('#extensions_settings2')?host:null,querySelectorAll:()=>[],addEventListener(type,fn){if(!docListeners.has(type))docListeners.set(type,[]);docListeners.get(type).push(fn)}},
- addEventListener(){},matchMedia:()=>({matches:false,addEventListener(){}}),requestAnimationFrame:()=>1,
+ addEventListener(type,fn){viewportEvents.set(type,fn)},matchMedia:()=>({matches:false,addEventListener(){}}),requestAnimationFrame:()=>1,
  MutationObserver:class{observe(){} disconnect(){}},SillyTavern:{getContext:()=>c},
  localStorage:{getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}})
 const cfg=profiles(modules.map(m=>m[0])),data=cfg.snapshot()
@@ -131,7 +132,7 @@ if (flags[0]==='1') {
  }:originalById(id)
  drawer.offsetHeight=240
  fd.openPanel()
- assert.equal(drawer.style.left,'12px')
+ assert.equal(drawer.style.left,'286px')
  assert.equal(drawer.style.transformOrigin,'bottom center')
  assert.equal(parseFloat(drawer.style.top)+240,602)
  qrTop=480
@@ -141,13 +142,39 @@ if (flags[0]==='1') {
  fd.openPanel()
  assert.equal(parseFloat(drawer.style.top)+240,372)
  assert.equal(drawer.style.maxHeight,'364px')
+ const raf=window.requestAnimationFrame
+ window.requestAnimationFrame=fn=>frames.push(fn)
+ window.visualViewport={width:300,height:350,offsetLeft:30,offsetTop:60}
+ for(let i=0;i<5;i++)viewportEvents.get('resize')()
+ assert.equal(frames.length,1)
+ frames.shift()()
+ assert.equal(drawer.style.left,'256px')
+ assert.equal(drawer.style.maxHeight,'334px')
+ assert.equal(parseFloat(drawer.style.top)+240,402)
+ window.requestAnimationFrame=raf
  delete window.visualViewport
  document.getElementById=originalById
  const position=toolbar.children[1].children[0]
+ const savedShortcut=fd._state.els.shortcut
+ fd._state.els.shortcut=new E()
+ for(const [mode,left] of [['left',12],['center',149],['button',8]]) {
+  position.value=mode
+  position.listeners.change()
+  fd.openPanel()
+  assert.equal(drawer.style.left,left+'px')
+  assert.equal(drawer.style.transformOrigin,'bottom center')
+  assert.equal(c.extensionSettings['floating-dock'].drawerPosition,mode)
+  assert.equal(drawer.style.maxHeight,'560px')
+ }
+ fd._state.els.shortcut.getBoundingClientRect=()=>({left:80,right:130,width:50,top:320,bottom:370,height:50})
+ fd.openPanel()
+ assert.equal(drawer.style.left,"74px")
+ assert.equal(drawer.style.maxHeight,"304px")
+ fd._state.els.shortcut=savedShortcut
  position.value='right'
  position.listeners.change()
  fd.openPanel()
- assert.equal(drawer.style.transformOrigin,'top center')
+ assert.equal(drawer.style.transformOrigin,'bottom center')
  assert.equal(drawer.style.left,'286px')
  assert.equal(c.extensionSettings['floating-dock'].drawerPosition,'right')
  fd.closePanel()

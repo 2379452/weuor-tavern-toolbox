@@ -1,11 +1,11 @@
 import { createShortcut, protectedNode } from './shortcut.js';
-import { createRegistry } from './registry.js?v=0.2.0-beta.10';
-import { createStorage } from './storage.js?v=0.2.0-beta.10';
+import { createRegistry } from './registry.js?v=0.2.0-beta.11';
+import { createStorage } from './storage.js?v=0.2.0-beta.11';
 import { createMotion } from './motion.js';
 import { createInteraction } from './interaction.js';
 import { createDialogue } from './dialogue.js';
 import { createVoice } from './voice.js';
-import { installStyles } from './styles.js?v=0.2.0-beta.10';
+import { installStyles } from './styles.js?v=0.2.0-beta.11';
 // 收纳盒 · 工具箱模块
 if (!window.FloatingDock) {
     installStyles();
@@ -26,10 +26,10 @@ if (!window.FloatingDock) {
     if (window.__fdLoaded) return;
     window.__fdLoaded = true;
 
-    const VERSION = '2.0.0-beta.10';
+    const VERSION = '2.0.0-beta.11';
     const hasDragon = window.__weuorFeatures?.dragon !== false;
     const hasDock = window.__weuorFeatures?.dock !== false;
-    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.10').then(
+    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.11').then(
         module => ({module}), error => ({error})) : null;
     const ADOPT_CLASS = 'fd-adopted';
 
@@ -1021,10 +1021,15 @@ if (!window.FloatingDock) {
                 r.top > y && r.top < limit && r.bottom > y) limit = r.top;
         }
         const b = mode === 'button' ? S.els.shortcut?.getBoundingClientRect() : null;
-        const anchored = b?.width && b.height && b.bottom > y && b.top < bottom;
+        const anchored = b?.width && b.height && b.bottom > y && b.top < bottom &&
+            b.right > x && b.left < right;
+        // A shortcut near the top may leave less than one row above it.
+        // Keep horizontal alignment but use the composer boundary in that case.
+        const minPanelHeight = 56; // 42px item + 14px padding and border
+        const anchorTop = anchored && b.top - y >= minPanelHeight + 16 ? b.top : bottom;
         const left = mode === 'left' ? x+12 : mode === 'right' ? right-12-width :
             anchored ? b.left+(b.width-width)/2 : (x+right-width)/2;
-        const edge = Math.min(limit, anchored ? b.top : bottom)-8;
+        const edge = Math.min(limit, anchorTop)-8;
         const space = edge-y-8;
         p.style.width = width+'px';
         p.style.left = clamp(left,x+8,right-width-8)+'px';
@@ -1613,8 +1618,15 @@ if (!window.FloatingDock) {
             const sigOpt = ac ? { signal: ac.signal } : undefined;
             const sigCapOpt = ac ? { capture: true, signal: ac.signal } : true;
 
+            // Mobile keyboards often fire window and visualViewport events together.
+            let viewportPending = false;
             const onViewport = () => {
-                if (!S.els.root.classList.contains("is-dragging")) applyRootPos();
+                if (viewportPending) return;
+                viewportPending = true;
+                requestAnimationFrame(() => {
+                    viewportPending = false;
+                    if (!S.els.root.classList.contains("is-dragging")) applyRootPos();
+                });
             };
             window.addEventListener('resize', onViewport, sigOpt);
             window.addEventListener('orientationchange', () => setTimeout(onViewport, 250), sigOpt);
