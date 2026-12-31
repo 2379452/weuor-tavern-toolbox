@@ -1,11 +1,11 @@
 import { createShortcut, protectedNode } from './shortcut.js';
-import { createRegistry } from './registry.js?v=0.2.0-beta.4';
-import { createStorage } from './storage.js?v=0.2.0-beta.4';
+import { createRegistry } from './registry.js?v=0.2.0-beta.6';
+import { createStorage } from './storage.js?v=0.2.0-beta.6';
 import { createMotion } from './motion.js';
 import { createInteraction } from './interaction.js';
 import { createDialogue } from './dialogue.js';
 import { createVoice } from './voice.js';
-import { installStyles } from './styles.js?v=0.2.0-beta.4';
+import { installStyles } from './styles.js?v=0.2.0-beta.6';
 // 收纳盒 · 工具箱模块
 if (!window.FloatingDock) {
     installStyles();
@@ -26,10 +26,10 @@ if (!window.FloatingDock) {
     if (window.__fdLoaded) return;
     window.__fdLoaded = true;
 
-    const VERSION = '2.0.0-beta.4';
+    const VERSION = '2.0.0-beta.6';
     const hasDragon = window.__weuorFeatures?.dragon !== false;
     const hasDock = window.__weuorFeatures?.dock !== false;
-    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.4').then(
+    const layoutModule = hasDock ? import('../button-layout/index.js?v=0.2.0-beta.6').then(
         module => ({module}), error => ({error})) : null;
     const ADOPT_CLASS = 'fd-adopted';
 
@@ -260,7 +260,6 @@ if (!window.FloatingDock) {
     }
 
     function resolveTarget(it) {
-        if (it.source) return registry.resolve(it);
         const ball = safeQuery(it.selector);
         if (ball) return protectedNode(ball) ? null : maybeMigrateShadowItem(it, ball);
         if (it.hostSelector) {
@@ -359,7 +358,6 @@ if (!window.FloatingDock) {
     /* ============================ 收纳 / 释放 ============================ */
 
     function applyHide(it) {
-        if (it.source) return;
         if (!it.hidden) return;
         const node = resolveTarget(it);
         if (!node || protectedNode(node)) return;
@@ -369,7 +367,6 @@ if (!window.FloatingDock) {
     }
 
     function releaseHide(it) {
-        if (it.source) return;
         const node = resolveTarget(it);
         if (!node) return;
         node.classList.remove(ADOPT_CLASS);
@@ -437,14 +434,6 @@ if (!window.FloatingDock) {
     }
 
     function activateItem(it) {
-        if (it.kind === 'panel') {
-            it.hidden = !it.hidden;
-            if (it.hidden) applyHide(it); else releaseHide(it);
-            save();
-            pulseItem(it.id);
-            if (it.hidden === false && S.settings.autoCollapse) setTimeout(closePanel, 160);
-            return;
-        }
         if (typeof it.open === 'function') {
             try { it.open(); } catch (e) { console.warn(e); }
         } else {
@@ -454,8 +443,7 @@ if (!window.FloatingDock) {
                 rescan(true);
                 return;
             }
-            if (it.source) node.click();
-            else simulateClick(node);
+            simulateClick(node);
         }
         pulseItem(it.id);
         if (S.settings.autoCollapse) setTimeout(closePanel, 180);
@@ -470,30 +458,36 @@ if (!window.FloatingDock) {
         setTimeout(() => btn.classList.remove('is-pulse'), 700);
     }
 
+    // Clicks on a child icon must resolve to the floating host. Never accept
+    // an arbitrary fixed panel, a QR button or a menu item as a drawer target.
+    function floatingHost(node) {
+        if (!node || isExcluded(node) || protectedNode(node)) return null;
+        for (let current = node; current && current !== document.body;
+             current = current.parentElement || current.getRootNode?.()?.host) {
+            if (current.nodeType === 1 && isFloating(current) && !protectedNode(current)) return current;
+        }
+        return null;
+    }
+
     function adopt(node, opts, batch = false) {
         opts = opts || {};
-        if (!node || node.nodeType !== 1) return null;
+        if (!hasDock || !S.settings?.enabled || opts.source || (opts.kind && opts.kind !== 'ball')) return null;
+        const origin = floatingHost(node);
+        if (!origin) return null;
+        node = pickTarget(origin) || origin;
         if (isExcluded(node) || protectedNode(node)) return null;
-        const origin = node;
-        node = pickTarget(node) || node;
         const preset = presetFor(node) || presetFor(origin);
-        const rect = node.getBoundingClientRect();
-        if (rect.width * rect.height > window.innerWidth * window.innerHeight * 0.6) {
-            toast('这个范围太大了，选个小一点的悬浮窗吧');
-            return null;
-        }
         const selector = selectorFor(node);
         if (!selector) return null;
         if (S.items.some((i) => i.selector === selector)) {
             toast('已经在盒子里了');
             return null;
         }
-        const small = rect.width <= 150 && rect.height <= 150;
         const it = {
             id: uid(),
             label: opts.label || (preset && preset.label) || describe(node, origin),
             icon: opts.icon || (preset && preset.icon) || '✦',
-            kind: opts.kind || (small ? 'ball' : 'panel'),
+            kind: 'ball',
             selector,
             hostSelector: opts.hostSelector || '',
             hidden: true,
@@ -532,7 +526,6 @@ if (!window.FloatingDock) {
     function removeItem(it) {
         releaseHide(it);
         S.items = S.items.filter((i) => i !== it);
-        if (it.source) registry.apply();
         save();
         renderPanel();
         registry.refresh();
@@ -654,7 +647,7 @@ if (!window.FloatingDock) {
             if (targets.has(node)) continue;
             const sel = selectorFor(node);
             if (!sel || adoptedSelectors.has(sel) || ignored.has(sel)) continue;
-            if (S.items.some((i) => { const t = i.source ? null : safeQuery(i.selector); return t && (t === node || t.contains(node)); })) continue;
+            if (S.items.some((i) => { const t = safeQuery(i.selector); return t && (t === node || t.contains(node)); })) continue;
             if (list.some((d) => d.el.contains(node) || node.contains(d.el))) continue;
             const preset = presetFor(host) || presetFor(node);
             targets.add(node);
@@ -741,7 +734,7 @@ if (!window.FloatingDock) {
     function tick() {
         if (!S.ready || !S.settings || !S.settings.enabled) return;
         for (const it of S.items) {
-            if (it.source || !it.hidden) continue;
+            if (!it.hidden) continue;
             const node = resolveTarget(it);
             if (node && !protectedNode(node) && !node.classList.contains(ADOPT_CLASS)) {
                 ensureAdoptStyle(node);
@@ -1078,7 +1071,7 @@ if (!window.FloatingDock) {
 
         box.append(el('div', { class: 'fd-dock-sep' }));
 
-        const add = el('button', { class: 'fd-dock-item fd-dock-add', type: 'button', title: '点选收纳', 'aria-label': '点选收纳' }, '＋');
+        const add = el('button', { class: 'fd-dock-item fd-dock-add', type: 'button', title: '点选收纳悬浮球', 'aria-label': '点选收纳悬浮球' }, '＋');
         add.addEventListener('click', (e) => { e.stopPropagation(); setPicking(!S.picking); });
         box.append(add);
 
@@ -1288,7 +1281,7 @@ if (!window.FloatingDock) {
         const node = (t.nodeType === 1) ? t : t.parentElement;
         setPicking(false);
         if (node) {
-            adopt(node, {});
+            if (!adopt(node, {})) toast('请点选页面上的悬浮球');
             scanDeep(true);
         }
     }
@@ -1685,8 +1678,8 @@ if (!window.FloatingDock) {
     function rescan(force) { scanDeep(force !== false); }
 
     const shortcut = createShortcut({S, el, togglePanel, positionPanel, save});
-    const registry = createRegistry({S, uid, save, renderPanel, removeItem, adopt, adoptMany, scanDeep,
-        applyEnabled, shortcut, setPicking, closePanel, resolveTarget});
+    const registry = createRegistry({S, save, renderPanel, removeItem, adopt, adoptMany, scanDeep,
+        applyEnabled, shortcut, setPicking, closePanel});
     const API = {
         version: VERSION,
         async showDragonSettings(host) {
@@ -1718,7 +1711,9 @@ if (!window.FloatingDock) {
             openPanel();
         },
         register(def) {
-            if (!def || !def.id) return false;
+            if (!hasDock || !def?.id || def.source || (def.kind && def.kind !== 'ball')) return false;
+            const node = safeQuery(def.selector);
+            if (typeof def.selector !== 'string' || !floatingHost(node)) return false;
             S.apiDefs.set(def.id, def);
             if (S.items.some((i) => i.id === def.id)) {
                 bindApiItem(S.items.find((i) => i.id === def.id), def);
@@ -1730,7 +1725,7 @@ if (!window.FloatingDock) {
                 icon: def.icon || '✦',
                 kind: def.kind || 'ball',
                 selector: def.selector || '',
-                hostSelector: def.hostSelector || '',
+                hostSelector: '',
                 hidden: true,
                 builtin: false,
             };

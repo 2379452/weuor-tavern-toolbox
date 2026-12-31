@@ -34,10 +34,12 @@ export function createStorage({ S, ctx, clamp, uid, bindApiItem, lines }) {
         s.enabled = raw.enabled !== false;
         s.drawerPosition = ['right','button','center'].includes(raw.drawerPosition) ? raw.drawerPosition : 'left';
         s.shortcut = raw.shortcut === 'menu' ? 'menu' : 'qr';
-        s.items = Array.isArray(raw.items) ? raw.items.filter((i) => i &&
-            !['#fd-qr','#fd-wand-item'].includes(i.selector) &&
-            !(i.source && ['id:fd-qr','id:fd-wand-item'].includes(i.key)) &&
-            (i.selector || (['qr','menu'].includes(i.source) && typeof i.key === 'string' && i.key))) : [];
+        // Beta 2–4 used source/key rows for QR and wand buttons. Their original
+        // layout is kept separately. Do not convert these rows to hidden rules.
+        s.items = Array.isArray(raw.items) ? raw.items.filter(i =>
+            i && !i.source && (!i.kind || i.kind === 'ball') &&
+            typeof i.selector === 'string' && i.selector.trim() &&
+            !['#fd-qr','#fd-wand-item'].includes(i.selector)) : [];
         s.ignored = Array.isArray(raw.ignored) ? raw.ignored.slice(0, 200) : [];
         s.size = clamp(Number(s.size) || 46, 34, 64);
         s.opacity = clamp(Number(s.opacity) || 1, 0.2, 1);
@@ -119,7 +121,6 @@ export function createStorage({ S, ctx, clamp, uid, bindApiItem, lines }) {
                 icon: it.icon,
                 kind: it.kind,
                 selector: it.selector,
-                ...(it.source ? {source:it.source,key:it.key} : {}),
                 hostSelector: it.hostSelector || '',
                 hidden: !!it.hidden,
                 builtin: !!it.builtin,

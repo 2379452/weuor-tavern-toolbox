@@ -4,7 +4,7 @@ export function installLayout(dock) {
   if (window.ButtonLayout?.integrated) return;
 
   const EXT_ID = 'button-layout';
-  const VERSION = '0.2.0-beta.4';
+  const VERSION = '0.2.0-beta.6';
   const LS_KEY = 'button-layout:config';
   const MENU_ENTRY_ID = 'bl-ext-menu-item';
   const layoutKey = 'weuor-tavern-toolbox:button-layout';
@@ -23,7 +23,7 @@ export function installLayout(dock) {
       id: 'qr',
       label: '快捷回复栏',
       layout: true,
-      hint: '输入框上方那排快捷回复按钮（含酒馆助手脚本按钮）；勾掉哪个就收纳哪个',
+      hint: '输入框上方那排快捷回复按钮（含酒馆助手脚本按钮）；勾选隐藏可隐藏按钮',
       root: () => document.querySelector('#qr--bar'),
       items(root) {
         return Array.from(root.querySelectorAll('.qr--button'));
@@ -33,7 +33,7 @@ export function installLayout(dock) {
       id: 'menu',
       label: '魔杖菜单',
       layout: false,
-      hint: '魔杖菜单保持原生的一列，只做「保留 / 收纳」',
+      hint: '魔杖菜单保持原生的一列，只做「保留 / 隐藏」',
       root: () => document.querySelector('#extensionsMenu'),
       items(root) {
         const out = [];
@@ -275,61 +275,37 @@ export function installLayout(dock) {
 
   /* ============================== 渲染 ============================== */
 
-  function resolve(source, key) {
-    if (!Object.hasOwn(TARGETS,source)) return null;
-    const target = TARGETS[source];
-    if (!target || ownKey(key)) return null;
-    const matches = (collect(target)?.items || []).filter(el => keyOf(el) === key);
-    return matches.length === 1 ? matches[0] : null;
-  }
-
   function setPlacement(source, key, mode) {
     if (!Object.hasOwn(TARGETS,source) || ownKey(key)) return false;
     const conf = cfg.containers[source];
-    const old = dock.matching(source,key);
-    if (mode === 'drawer') {
-      const node = resolve(source,key);
-      if (!node || !dock.enabled) return false;
-      if (!old && !dock.place(source,key,textOf(node) || labelOf(key))) return false;
-    } else if (mode === 'original' || mode === 'hidden') {
-      if (old) dock.removeItem(old);
-    } else return false;
+    if (mode !== 'original' && mode !== 'hidden') return false;
     conf.hidden = conf.hidden.filter(k => k !== key);
     if (mode === 'hidden') conf.hidden.push(key);
     commit();
     return true;
   }
 
-  function placement(source, key) {
-    if (ownKey(key)) return h('span','bl-check','抽屉入口');
-    const select = h('select','bl-placement');
-    select.setAttribute('aria-label', labelOf(key)+' 显示位置');
-    const current = dock.matching(source,key) ? 'drawer' :
-      cfg.containers[source].hidden.includes(key) ? 'hidden' : 'original';
-    for (const [value,label] of [['original','原位显示'],['drawer','移入抽屉'],['hidden','仅隐藏']]) {
-      const option = h('option','',value === 'drawer' && current === value ? '抽屉中' : label);
-      option.value = value;
-      option.disabled = value === 'drawer' && (!dock.enabled || !uniqueKeys.has(key));
-      select.append(option);
-    }
-    select.value = current;
-    select.addEventListener('change', () => {
-      if (!setPlacement(source,key,select.value)) {
-        select.value = current;
-        toast('请启用抽屉，并检查按钮是否存在或重名');
-      }
+  function checkAction(name, action, checked, onChange, disabled=false) {
+    const label = h('label','bl-check');
+    const input = h('input');
+    input.type = 'checkbox';
+    input.checked = checked;
+    input.disabled = disabled;
+    input.setAttribute('aria-label',action+' · '+name);
+    input.addEventListener('change', () => {
+      if (input.disabled) return;
+      const offset = listEl.scrollTop;
+      onChange(input.checked);
+      listEl.scrollTop = offset;
     });
-    return select;
+    label.append(input,h('span','',action));
+    return label;
   }
 
-  let uniqueKeys = new Set();
-  function counts(items) {
-    const result = new Map();
-    for (const el of items) {
-      const key = keyOf(el);
-      result.set(key, (result.get(key) || 0) + 1);
-    }
-    return result;
+  function placement(source, key) {
+    if (ownKey(key)) return h('span','bl-check','抽屉入口');
+    return checkAction(labelOf(key),'隐藏',cfg.containers[source].hidden.includes(key),
+      checked => setPlacement(source,key,checked ? 'hidden' : 'original'));
   }
 
   function applyQrOrder(root, items, conf) {
@@ -378,12 +354,9 @@ export function installLayout(dock) {
     const { root, items } = got;
     const conf = cfg.containers[target.id];
     const hidden = new Set(cfg.enabled ? conf.hidden : []);
-    const moved = new Set(dock.enabled ? dock.items.filter(i => i.source === target.id).map(i => i.key) : []);
-    const frequency = moved.size ? counts(items) : null;
     for (const el of items) {
       const key = keyOf(el);
-      el.classList.toggle(HIDDEN_CLS, !ownKey(key) &&
-        (hidden.has(key) || (moved.has(key) && frequency.get(key) === 1)));
+      el.classList.toggle(HIDDEN_CLS, !ownKey(key) && hidden.has(key));
     }
     if (target.id === 'qr') applyQrOrder(root, items, cfg.enabled ? conf : {rows:[]});
   }
@@ -789,7 +762,7 @@ export function installLayout(dock) {
     }
     if (activeTab === 'menu') {
       add('rescan', '↻ 重新扫描', '重新读取菜单条目');
-      add('reset', '↺ 还原本栏', '清掉本栏的收纳记录');
+      add('reset', '↺ 还原本栏', '清掉本栏的隐藏记录');
       return;
     }
     add('rescan', '↻ 重新扫描', '重新读取当前按钮');
@@ -810,8 +783,6 @@ export function installLayout(dock) {
       return;
     }
     renderOptions();
-    if (TARGETS[activeTab]) uniqueKeys = new Set([...counts(collect(TARGETS[activeTab])?.items || [])]
-      .filter(([,n]) => n === 1).map(([key]) => key));
     if (activeTab === 'drawer') renderDrawer();
     else if (TARGETS[activeTab]?.layout) renderRowsList();
     else renderFlatList(activeTab);
@@ -979,12 +950,18 @@ export function installLayout(dock) {
     });
   }
 
+  function ballName(value) {
+    const label = h('span','bl-item-label',value);
+    label.title = value;
+    return label;
+  }
+
   function renderBalls() {
     const balls = listBalls();
     const actions = h('div','bl-toolbar');
     for (const [act,label,disabled] of [
       ['scan-balls','重新扫描'], ['pick-ball','点选收纳',!dock.enabled],
-      ['adopt-all','可见项移入抽屉',!dock.enabled || !balls.some(b => b.candidate && !b.hidden)],
+      ['adopt-all','收纳全部可见球',!dock.enabled || !balls.some(b => b.candidate && !b.hidden)],
       ...(cfg.enabled ? [['hide-all-balls','全部隐藏',!balls.length],
         ['restore-all-balls','取消隐藏',!cfg.balls.hidden.length]] : [['resume-layout','启用原排版规则']])
     ]) {
@@ -1005,20 +982,16 @@ export function installLayout(dock) {
 
 
     for (const ball of balls) {
-      const item = h('div', 'bl-item' + (ball.hidden ? ' is-hidden' : ''));
-      item.append(h('span', 'bl-item-icon', '🎈'), h('span', 'bl-item-label', ball.label || ball.key));
+      const item = h('div', 'bl-item bl-ball-row' + (ball.hidden ? ' is-hidden' : ''));
+      item.append(h('span', 'bl-item-icon', '🎈'), ballName(ball.label || ball.key));
       const ops = h('div', 'bl-ops');
       if (ball.ghost) {
         ops.append(opButton('forget-ball', '✕', '元素已不在页面上，从收纳记录里去掉', { blKey: ball.key }));
       } else {
-        const hide = opButton('toggle-visibility',ball.hidden ? '放回' : '隐藏','仅隐藏',{blKey:ball.key});
-        hide.classList.add('bl-op-wide');
-        const move = h('button','bl-btn','移入抽屉');
-        move.type = 'button';
-        move.disabled = !dock.enabled || !ball.candidate;
-        move.onclick = () => moveBall(ball);
-        if (cfg.enabled) ops.append(hide);
-        ops.append(move);
+        if (cfg.enabled) ops.append(checkAction(ball.label,'隐藏',ball.hidden,() => toggleBall(ball.key)));
+        ops.append(checkAction(ball.label,'收纳',false,checked => {
+          if (checked) moveBall(ball);
+        },!dock.enabled || !ball.candidate));
       }
       item.append(ops);
       box.append(item);
@@ -1027,13 +1000,16 @@ export function installLayout(dock) {
   }
 
   function moveBall(ball) {
-    if (!ball.candidate || !ball.el.isConnected || !dock.enabled) return;
+    if (!ball.candidate || !ball.el.isConnected || !dock.enabled) { dock.scan(); renderPanel(); return; }
     const wasHidden = cfg.balls.hidden.includes(ball.key);
     if (wasHidden) {
       cfg.balls.hidden = cfg.balls.hidden.filter(k => k !== ball.key);
       applyBalls();
     }
-    if (!dock.adopt(ball.candidate) && wasHidden) cfg.balls.hidden.push(ball.key);
+    if (!dock.adopt(ball.candidate)) {
+      if (wasHidden) cfg.balls.hidden.push(ball.key);
+      toast('未能收纳，请重新扫描悬浮球');
+    }
     commit();
   }
 
@@ -1041,9 +1017,9 @@ export function installLayout(dock) {
     listEl.replaceChildren();
     const all = dock.items;
     listEl.append(h('div','bl-rowhead','抽屉顺序 · '+all.length));
-    if (!all.length) listEl.append(h('p','bl-empty','可从下方收纳悬浮球，也可从快捷回复或魔杖菜单移入按钮。'));
+    if (!all.length) listEl.append(h('p','bl-empty','从下方选择悬浮球移入抽屉。'));
     all.forEach((entry,index) => {
-      const row = h('div','bl-item');
+      const row = h('div','bl-item bl-ball-row');
       const icon = h('button','bl-btn',entry.icon === '✦' ? entry.label.slice(0,1) : entry.icon);
       icon.type = 'button';
       icon.title = '修改图标';
@@ -1051,21 +1027,24 @@ export function installLayout(dock) {
         const next = window.prompt('设置图标',entry.icon);
         if (next !== null) { entry.icon = next.trim() || '✦'; dock.changed(); renderPanel(); }
       };
-      const source = TARGETS[entry.source]?.label;
-      row.append(icon,h('span','bl-item-label',source ? entry.label+' · '+source : entry.label));
+      row.append(icon,ballName(entry.label));
       const ops = h('div','bl-ops');
-      for (const [label,step] of [['↑',-1],['↓',1],['放回',0]]) {
+      for (const [label,step] of [['↑',-1],['↓',1]]) {
         const btn = h('button','bl-btn',label);
         btn.type = 'button';
         btn.disabled = index+step < 0 || index+step >= all.length;
         btn.onclick = () => {
-          if (step) dock.move(entry,step);
-          else if (entry.source) setPlacement(entry.source,entry.key,'original');
-          else { dock.removeItem(entry); dock.scan(); }
+          dock.move(entry,step);
           renderPanel();
         };
         ops.append(btn);
       }
+      ops.append(checkAction(entry.label,'收纳',true,checked => {
+        if (checked) return;
+        dock.removeItem(entry);
+        dock.scan();
+        renderPanel();
+      }));
       row.append(ops);
       listEl.append(row);
     });
@@ -1075,10 +1054,9 @@ export function installLayout(dock) {
   function renderFooter() {
     const foot = panel.querySelector('.bl-foot');
     foot.replaceChildren();
-    const hint = activeTab === 'drawer' ? '首选入口未加载时自动借用另一处。关闭抽屉后，入口仍可打开管理。' :
+    const hint = activeTab === 'drawer' ? '勾选收纳，取消勾选放回页面。隐藏的悬浮球不会进入抽屉。' :
       !cfg.enabled ? '旧排版规则已暂停。' :
-      !dock.enabled ? '请在「我的抽屉」启用快捷抽屉。' :
-      '重名且无法区分的按钮不能移入抽屉。';
+      '仅隐藏会从原位置隐藏按钮，不会移入抽屉。';
     foot.append(h('span','bl-hint',hint),h('span','bl-stat','抽屉 '+dock.items.length+' 项'));
   }
 
@@ -1134,7 +1112,6 @@ export function installLayout(dock) {
       commit();
       return;
     }
-    if (act === 'toggle-visibility') return toggleBall(btn.dataset.blKey);
     if (act === 'pick-ball') { togglePanel(false); return dock.pick(); }
     if (act === 'adopt-all') {
       const candidates = listBalls().filter(b => b.candidate && !b.hidden).map(b => b.candidate);
@@ -1236,7 +1213,7 @@ export function installLayout(dock) {
     cfg = loadCfg();
     if (localStorage.getItem(layoutKey) === 'off') cfg.enabled = false;
     dock.attach({
-      resolve, syncBalls, apply:applyAll, refresh:renderPanel,
+      syncBalls, apply:applyAll, refresh:renderPanel,
       hasHiddenBalls: () => cfg.enabled && cfg.balls.hidden.length > 0,
       claim(node,origin) {
         const key = ballCache.find(b => b.candidate.el === node || b.el === origin)?.key;

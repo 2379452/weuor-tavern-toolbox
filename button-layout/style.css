@@ -573,3 +573,49 @@ body.bl-qr-hover-show.bl-qr-height-auto #send_form:hover #qr--bar:not(:empty):no
 #fd-wand-item { width:100%; color:inherit; background:transparent; border:0; font:inherit; text-align:left; }
 #fd-wand-item:hover { background:rgba(150,140,180,.18); }
 
+/* Only the middle track can shrink. Keep each row at its natural height
+   so that a long drawer scrolls instead of compressing its controls. */
+#bl-panel .bl-list > :is(.bl-ball-row, .bl-rowbox, .bl-toolbar, .bl-rowhead) {
+    flex-shrink: 0;
+    min-width: 0;
+}
+#bl-panel .bl-item.bl-ball-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) max-content;
+    grid-template-rows: auto;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+}
+#bl-panel .bl-ball-row .bl-item-label {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+#bl-panel .bl-ball-row .bl-ops {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    margin: 0;
+}
+#bl-panel .bl-ball-row .bl-btn {
+    box-sizing: border-box;
+    width: 36px;
+    min-width: 0;
+    padding-inline: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#bl-panel .bl-ball-row .bl-check {
+    width: auto;
+    min-width: 0;
+    margin: 0;
+    padding-inline: 4px;
+    min-height: 34px;
+}
+@media (max-width: 360px) {
+    #bl-panel .bl-item.bl-ball-row { gap: 3px; padding-inline: 2px; }
+    #bl-panel .bl-ball-row .bl-btn { width: 32px; }
+    #bl-panel .bl-ball-row .bl-check { padding-inline: 2px; }
+}
