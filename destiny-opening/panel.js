@@ -1383,7 +1383,7 @@ function renderEdit(b) {
     </div>
 
     <div class="do-card">
-      <div class="do-cardtitle">五维属性（原版加点：基础点 + 升级点） <span class="do-tag" data-edit-sum></span></div>
+      <div class="do-cardtitle">五维属性 <span class="do-tag" data-edit-sum></span></div>
       <div class="do-alloc-budget">
         <span>天赋基础点 <b data-alloc-base-used>0</b>/<b data-alloc-base-total>0</b>（剩余 <b data-alloc-base-left>0</b>）</span>
         <span>升级点 <b data-alloc-alloc-used>0</b>/<b data-alloc-alloc-total>0</b>（剩余 <b data-alloc-alloc-left>0</b>）</span>
@@ -1401,7 +1401,11 @@ function renderEdit(b) {
         <div><span>MP</span><b>${h.mp}</b></div>
         <div><span>SP</span><b>${h.sp}</b></div>
       </div>
-      <p class="do-hint">基础点总和 = 天赋点数（每项 0-6），升级点总和 = 等级 - 1；最终 = 基础 + 层级加成 + 升级。改动实时计算 HP / MP / SP，点底部「应用修改」写入开局。</p>
+      <details class="do-hint">
+        <summary>加点规则</summary>
+        基础点由天赋决定，每项可分配 0–6 点。升级点为等级减 1。每项最终值为基础点、升级点与层级加成之和。
+        HP / MP / SP 实时更新，点击「应用修改」写入开局。
+      </details>
     </div>
 
     <div class="do-card" data-assemble-box>
@@ -1739,7 +1743,7 @@ async function renderAscensionLibrary() {
 
 function updateEditStats() {
   if (!UI.root) return;
-  const allocState = refreshAttrAllocation();
+  refreshAttrAllocation();
   const attrs = {};
   let sum = 0;
   ATTR_KEYS.forEach(k => {
@@ -1758,16 +1762,9 @@ function updateEditStats() {
 
   const sumEl = UI.root.querySelector('[data-edit-sum]');
   if (sumEl) {
-    const maxPts = talent.points != null ? talent.points : talent.max;
     const hardCap = typeof SEVENTH_TIER_HARD_CAP !== 'undefined' ? SEVENTH_TIER_HARD_CAP : 20;
     const over = level >= 25 ? ATTR_KEYS.filter(k => attrs[k] > hardCap) : [];
-    const info = allocState ? allocState.info : attrBudgetInfo();
-    const baseUsed = allocState ? allocState.baseUsed : 0;
-    const allocUsed = allocState ? allocState.allocUsed : 0;
-    const baseLeft = allocState ? Math.max(0, allocState.baseLeft) : 0;
-    const allocLeft = allocState ? Math.max(0, allocState.allocLeft) : 0;
-    sumEl.textContent = `总和 ${sum}（基础 ${baseUsed}/${maxPts} · 升级 ${allocUsed}/${info.allocBudget} · 层级 +${info.tierBonus * 5}）`
-      + ((baseLeft || allocLeft) ? ` · 未分配 ${baseLeft} 基础 / ${allocLeft} 升级` : '')
+    sumEl.textContent = `总和 ${sum}`
       + (level >= 25 ? ` · 第七层级硬顶 ${hardCap}${over.length ? `（${over.join('/')} 超限）` : ' ✓'}` : '');
     sumEl.className = over.length ? 'do-tag bad' : 'do-tag';
   }
