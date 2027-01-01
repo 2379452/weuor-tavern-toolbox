@@ -1352,26 +1352,24 @@ function renderEdit(b) {
   const relEntries = Object.entries(b.relations || {});
 
   host.innerHTML = `
-    <div class="do-card">
-      <div class="do-cardtitle">基础设定 · 命定点数 · 开局天赋</div>
-      <div class="do-grid two">
+    <div class="do-card do-basics">
+      <div class="do-cardtitle">基础设定</div>
+      <div class="do-grid do-basic-fields do-basic-start">
         <label class="do-field"><span>开局天赋</span>
           <select class="do-select" data-path="hero.talent">${buildTalentOptionsHtml(talentKey)}</select></label>
         <label class="do-field"><span>等级（1-25）</span>
           <select class="do-select" data-path="hero.level">${buildLevelOptionsHtml(h.level)}</select></label>
-      </div>
-      <div class="do-grid two">
-        ${editInput('命定点数（命运点数）', 'hero.destinyPoints', Number(h.destinyPoints) || 0, 'number')}
-        ${editInput('转生点数（开局预算）', 'hero.reincarnationPoints', h.reincarnationPoints != null ? Number(h.reincarnationPoints) : 1000, 'number')}
+      
+        ${editInput('转生点数', 'hero.reincarnationPoints', h.reincarnationPoints != null ? Number(h.reincarnationPoints) : 1000, 'number')}
+        ${editInput('命定点数', 'hero.destinyPoints', Number(h.destinyPoints) || 0, 'number')}
       </div>
       <div class="do-budget-bar" data-edit-budget></div>
-      <div class="do-grid two">
-        <label class="do-field"><span>种族（可选或自填）</span>
+      <div class="do-grid do-basic-fields">
+        <label class="do-field"><span>种族（可自填）</span>
           <input class="do-input" data-path="hero.raceName" list="do-race-datalist" value="${esc(h.raceName || '人类')}" spellcheck="false">${raceDataList}</label>
         <label class="do-field"><span>性别</span>
           <select class="do-select" data-path="hero.genderLabel">${genderOptions}</select></label>
-      </div>
-      <div class="do-grid two">
+      
         ${editInput('年龄', 'hero.age', Number(h.age) || 18, 'number')}
         ${editInput('金钱 Z', 'hero.money', Number(h.money) || 0, 'number')}
       </div>
