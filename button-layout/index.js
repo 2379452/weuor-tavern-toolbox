@@ -553,9 +553,10 @@ export function installLayout(dock) {
       qrOpen = false;
       document.body.classList.remove(QR_EXPANDED_CLASS);
     });
+    const inMenu = node => !!node?.closest?.('#extensionsMenuButton, #extensionsMenu, #options_button, #options');
     function updateFromTarget(node) {
-      // Keep the current state while using pinned buttons or the drawer.
-      if (inDrawer(node) || inBar(node)) return;
+      // Keep the current state while using pinned buttons, the drawer or composer menus.
+      if (inDrawer(node) || inBar(node) || inMenu(node)) return;
       qrOpen = inComposer(node);
       syncQrExpanded();
     }
