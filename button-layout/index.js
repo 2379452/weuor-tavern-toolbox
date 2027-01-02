@@ -520,15 +520,13 @@ export function installLayout(dock) {
   // Do not depend on hover emulation on Android/iOS or a specific nesting
   // of the composer. A touch outside the composer folds even if the IME or
   // activeElement has not changed yet. The drawer shortcut follows the bar.
-  let qrTouchMode = window.matchMedia?.('(hover: none), (pointer: coarse)')?.matches === true;
-  let qrTouchOpen = false, qrPointerInside = false, qrFocusInside = false;
-  let qrLastTouchInside = false;
-  const inComposer = node => !!node?.closest?.('#send_form, #qr--bar');
+  let qrOpen = false;
+  const inComposer = node => !!node?.closest?.('#send_form, #send_textarea');
+  const inBar = node => !!node?.closest?.('#qr--bar');
   const inDrawer = node => !!node?.closest?.('#fd-qr, #fd-panel');
   let foldTimer;
   function syncQrExpanded() {
-    const expanded = cfg?.enabled && cfg.qrHoverShow &&
-      (qrTouchMode ? qrTouchOpen : qrPointerInside || qrFocusInside);
+    const expanded = cfg?.enabled && cfg.qrHoverShow && qrOpen;
     const classes = document.body?.classList;
     if (!expanded && cfg.enabled && cfg.qrHoverShow && cfg.qrDelay && classes?.contains(QR_EXPANDED_CLASS)) {
       if (!foldTimer) foldTimer = setTimeout(() => {
@@ -552,50 +550,31 @@ export function installLayout(dock) {
       if (!document.hidden) return;
       clearTimeout(foldTimer);
       foldTimer = null;
-      qrTouchOpen = qrPointerInside = qrFocusInside = false;
+      qrOpen = false;
       document.body.classList.remove(QR_EXPANDED_CLASS);
     });
-    const isMouse = ev => ev.pointerType === 'mouse';
-    const mouseAt = node => {
-      // Keep the expanded composer stable while crossing into its drawer.
-      if (inDrawer(node)) return qrPointerInside || qrFocusInside;
-      return inComposer(node);
-    };
-    document.addEventListener('pointerover', ev => {
-      if (!isMouse(ev)) return;
-      qrTouchMode = false;
-      qrPointerInside = mouseAt(ev.target);
+    function updateFromTarget(node) {
+      // Keep the current state while using pinned buttons or the drawer.
+      if (inDrawer(node) || inBar(node)) return;
+      qrOpen = inComposer(node);
       syncQrExpanded();
+    }
+    document.addEventListener('pointerover', ev => {
+      if (ev.pointerType === 'mouse') updateFromTarget(ev.target);
     }, true);
     document.addEventListener('pointerout', ev => {
-      if (!isMouse(ev)) return;
-      qrPointerInside = mouseAt(ev.relatedTarget);
-      syncQrExpanded();
+      if (ev.pointerType === 'mouse') updateFromTarget(ev.relatedTarget);
     }, true);
     document.addEventListener('pointerdown', ev => {
-      if (isMouse(ev)) return;
-      qrTouchMode = true;
-      qrLastTouchInside = inComposer(ev.target) || inDrawer(ev.target);
-      if (!inDrawer(ev.target)) qrTouchOpen = inComposer(ev.target);
-      syncQrExpanded();
-    }, true);
-    document.addEventListener('focusin', ev => {
-      if (inDrawer(ev.target)) return;
-      qrFocusInside = inComposer(ev.target);
-      if (qrTouchMode) qrTouchOpen = qrFocusInside;
-      syncQrExpanded();
-    }, true);
-    document.addEventListener('focusout', ev => {
-      qrFocusInside = inComposer(ev.relatedTarget) && !inDrawer(ev.relatedTarget);
-      if (qrTouchMode && !qrFocusInside && !inDrawer(ev.relatedTarget) && (ev.relatedTarget != null || !qrLastTouchInside)) {
-        qrTouchOpen = false;
+      if (ev.pointerType !== 'mouse' || ev.target?.closest?.('#send_textarea')) {
+        updateFromTarget(ev.target);
       }
-      syncQrExpanded();
     }, true);
-    // Re-evaluate initial focus/hover (including a restored editor session).
-    qrFocusInside = inComposer(document.activeElement) && !inDrawer(document.activeElement);
-    qrPointerInside = !qrTouchMode && !!document.querySelector('#send_form:hover, #qr--bar:hover');
-    if (qrTouchMode) qrTouchOpen = qrFocusInside;
+    document.addEventListener('click', ev => {
+      if (ev.isTrusted && ev.target?.closest?.('#send_textarea')) updateFromTarget(ev.target);
+    }, true);
+    document.addEventListener('focusin', ev => updateFromTarget(ev.target), true);
+    if (inComposer(document.activeElement)) updateFromTarget(document.activeElement);
     syncQrExpanded();
   }
 
@@ -935,7 +914,7 @@ export function installLayout(dock) {
     cb.type = 'checkbox';
     cb.dataset.blAct = 'toggle-qr-hover';
     cb.title = '快捷回复栏平时收起，鼠标移到输入区时展开';
-    label.append(cb, h('span', '', '自动收起（鼠标悬停 / 触屏点击输入区展开）'));
+    label.append(cb, h('span', '', '自动收起（点击输入框、鼠标移入、触摸或输入区获得焦点时展开）'));
 
     const sub = h('div', 'bl-qr-height');
     const toggles = h('div', 'bl-qr-height-toggles');
